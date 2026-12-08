@@ -2704,3 +2704,122 @@ body {
   padding: 2px 7px;
   border-radius: 999px;
 }
+
+/* ==================== 🎁 선물 개봉 두구두구 연출 & 도트 쇼케이스 ==================== */
+.gift-box-stage {
+  position: relative;
+  overflow: hidden;
+}
+
+.gift-box-stage.is-rolling {
+  background: #fff4cc;
+  border-color: var(--wood);
+  cursor: default;
+}
+
+.gift-drum-glow {
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(247, 198, 62, 0.55) 0%, rgba(255, 244, 204, 0) 70%);
+  animation: giftGlowPulse 0.3s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes giftGlowPulse {
+  from { transform: scale(0.88); opacity: 0.55; }
+  to { transform: scale(1.22); opacity: 1; }
+}
+
+.gift-box-pixel.is-rolling {
+  animation: giftDrumShake 0.14s ease-in-out infinite;
+}
+
+.gift-box-pixel.is-rolling .gift-lid {
+  animation: giftLidBounce 0.18s ease-in-out infinite alternate;
+}
+
+@keyframes giftDrumShake {
+  0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1.04); }
+  25% { transform: translate(-4px, -2px) rotate(-6deg) scale(1.07); }
+  50% { transform: translate(0, -3px) rotate(0deg) scale(1.09); }
+  75% { transform: translate(4px, -2px) rotate(6deg) scale(1.07); }
+}
+
+@keyframes giftLidBounce {
+  from { transform: translateY(0); }
+  to { transform: translateY(-6px); }
+}
+
+.gift-drum-text {
+  position: relative;
+  z-index: 2;
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 16px;
+  color: #b85318;
+  animation: receiptPop 0.14s ease-out;
+}
+
+.gift-confetti-bar {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  font-size: 15px;
+  line-height: 1;
+  animation: giftRevealPop 0.35s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+@keyframes giftRevealPop {
+  from { opacity: 0; transform: scale(0.75) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.gift-item-showcase-card {
+  animation: giftRevealPop 0.34s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.gift-pixel-showcase {
+  flex-shrink: 0;
+  width: 96px;
+  height: 96px;
+  border-radius: 11px;
+  border: 2.5px solid var(--wood);
+  background: #fff6df;
+  overflow: hidden;
+  box-shadow:
+    inset 0 0 0 2px #f4dfb6,
+    0 3px 0 var(--wood);
+}
+
+.gift-pixel-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.gift-meaning-box {
+  background: #effaf5;
+  border: 2px solid #91d3bc;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.gift-meaning-label {
+  display: block;
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #276e57;
+  margin-bottom: 4px;
+}
+
+.gift-meaning-box p {
+  margin: 0;
+  font-size: 12.6px;
+  line-height: 1.55;
+  color: var(--ink);
+  word-break: keep-all;
+}

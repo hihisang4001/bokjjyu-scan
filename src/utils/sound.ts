@@ -264,6 +264,23 @@ class RetroSoundEngine {
     this.playTone(freq, duration, 'sine', volume, 0);
     this.playTone(freq * 2, duration * 0.5, 'triangle', volume * 0.28, 0.01);
   }
+
+  /**
+   * 선물 개봉 팝업용 8비트 두구두구두구 드럼롤 효과음! (약 1.05초)
+   */
+  public playDrumroll(): void {
+    if (!this.enabled) return;
+    const hitTimes = [
+      0.0, 0.11, 0.21, 0.3, 0.38, 0.46, 0.53, 0.6, 0.66, 0.72, 0.78, 0.83, 0.88, 0.93,
+    ];
+    hitTimes.forEach((delay, idx) => {
+      const prog = idx / (hitTimes.length - 1);
+      const baseFreq = idx % 2 === 0 ? 150 + prog * 95 : 195 + prog * 115;
+      const vol = 0.028 + prog * 0.036;
+      this.playTone(baseFreq, 0.06, 'triangle', vol, delay, baseFreq * 0.65);
+      this.playTone(baseFreq * 2.1, 0.035, 'square', vol * 0.26, delay, baseFreq * 1.3);
+    });
+  }
 }
 
 export const scannerSound = new RetroSoundEngine();
