@@ -57,7 +57,17 @@ function buildSystemInstruction(ctx) {
   ].join('\n');
 }
 
-async function callGemini(apiKey, model, systemText, contents) {
+const RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    speech: { type: 'STRING' },
+    mood: { type: 'STRING', enum: ['happy', 'normal', 'pout', 'calm', 'working'] },
+    annotation: { type: 'STRING' },
+  },
+  required: ['speech', 'mood', 'annotation'],
+};
+
+async function callGemini(apiKey, model, systemText, contents, disableThinking = true) {
   const cleanModel = model.replace(/^models\//, '');
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent?key=${encodeURIComponent(
     apiKey
@@ -65,9 +75,14 @@ async function callGemini(apiKey, model, systemText, contents) {
 
   const generationConfig = {
     temperature: 0.85,
-    maxOutputTokens: 320,
+    maxOutputTokens: 1024,
     responseMimeType: 'application/json',
+    responseSchema: RESPONSE_SCHEMA,
   };
+
+  if (disableThinking) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
 
   const response = await fetch(endpoint, {
     method: 'POST',
@@ -81,12 +96,15 @@ async function callGemini(apiKey, model, systemText, contents) {
 
   if (!response.ok) {
     const errText = await response.text().catch(() => '');
+    // thinkingConfig 미지원 모델이면 옵션만 빼고 1회 재시도
+    if (disableThinking && response.status === 400 && /thinking/i.test(errText)) {
+      return callGemini(apiKey, model, systemText, contents, false);
+    }
     throw new Error(`Gemini ${cleanModel} HTTP ${response.status}: ${errText.slice(0, 180)}`);
   }
 
   const data = await response.json();
   const parts = data?.candidates?.[0]?.content?.parts || [];
-  // thinking 파트가 섞여 있을 수 있으므로 마지막 비-thought 텍스트 파트 추출
   const textPart =
     [...parts].reverse().find((p) => typeof p?.text === 'string' && !p?.thought) ||
     parts.find((p) => typeof p?.text === 'string');
@@ -101,23 +119,9 @@ async function callGemini(apiKey, model, systemText, contents) {
     .replace(/^```\s*/i, '')
     .replace(/\s*```$/, '');
 
-  let parsed;
-  try {
-    parsed = JSON.parse(cleaned);
-  } catch {
-    // JSON 포맷이 살짝 깨져도 순수 텍스트가 있으면 그대로 복쮸 대사로 살려냄!
-    const fallbackSpeech = cleaned.replace(/[{}"]/g, '').trim();
-    if (!fallbackSpeech) throw new Error(`Gemini ${cleanModel} invalid JSON`);
-    return {
-      speech: fallbackSpeech.slice(0, 150),
-      mood: 'happy',
-      annotation: '💬 복쮸 답장 ♥',
-      model: cleanModel,
-    };
-  }
-
+  const parsed = JSON.parse(cleaned);
   const speech = typeof parsed.speech === 'string' ? parsed.speech.trim() : '';
-  if (!speech) {
+  if (!speech || speech.length < 4) {
     throw new Error(`Gemini ${cleanModel} missing speech field`);
   }
 
@@ -127,7 +131,7 @@ async function callGemini(apiKey, model, systemText, contents) {
       ? parsed.annotation.trim().slice(0, 18)
       : '💬 복쮸 답장 ♥';
 
-  return { speech: speech.slice(0, 150), mood, annotation, model: cleanModel };
+  return { speech: speech.slice(0, 160), mood, annotation, model: cleanModel };
 }
 
 async function discoverFlashModels(apiKey) {
@@ -208,7 +212,7 @@ export default async function handler(req, res) {
     });
 
     const systemText = buildSystemInstruction(body.context);
-    const primaryModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest'];
+    const primaryModels = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
     const errors = [];
 
     for (const model of primaryModels) {
