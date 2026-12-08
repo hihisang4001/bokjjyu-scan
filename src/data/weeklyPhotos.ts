@@ -38,7 +38,7 @@ export const WEEKLY_PHOTO_ALBUM: WeeklyPhotoItem[] = [
     id: 'w06_rice_wish',
     src: './photos/w06_rice_wish.png',
     title: '“건강한 아기” 축원미 기도',
-    subtitle: '박상준·황영애 두 분이 마음을 모아 빌었던 간절한 소원',
+    subtitle: '박상준·곽은재 두 분이 마음을 모아 빌었던 간절한 소원',
     plaque: 'WISH CAME TRUE · 두 분의 기도가 닿은 날',
     speeches: [
       '“건강한 아기”라고 정성껏 적힌 공양미예요! 엄마 아빠의 간절한 기도를 듣고 제가 슝 찾아왔어요!',
