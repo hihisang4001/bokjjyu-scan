@@ -5,7 +5,7 @@ import { PIXEL_H, PIXEL_W, drawPixelRoom } from '../pixel/rooms';
 import {
   BabyPose,
   drawHiResBaby,
-  getGrowthScaleForWeek,
+  getIntegerGrowthMetrics,
   getMoodForScene,
 } from '../pixel/babyHiRes';
 import { BabyPortraitCanvas } from './BabyPortraitCanvas';
@@ -122,22 +122,24 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         }
       }
 
-      // 2) 큼직한 32x36 고해상도 도트 아기 복쮸 위치 & 포즈 계산
+      // 2) 큼직하고 칼같이 선명한 정수 픽셀 아기 복쮸 위치 & 포즈 계산
       const isTapHappy = now < st.happyUntil;
       const mood = getMoodForScene(scene, isTapHappy);
       const blink = t % 3.4 > 3.22;
-      const growthScale = getGrowthScaleForWeek(weekData.week);
+      const growth = getIntegerGrowthMetrics(weekData.stage);
 
       let bx = 64;
-      const by = isPoolScene ? 56 : 53;
+      // footY = 발바닥이 바닥에 닿는 고정 정수 좌표 (성장할수록 발을 디딘 채 위로 쑥쑥!)
+      const footY = isPoolScene ? 91 : 88;
+      const by = footY - (35 + growth.torsoExtraH + growth.legExtraH);
       let flipX = false;
 
       if (scene === 'battery') {
         // 꿀잠 자는 고해상도 아기 복쮸!
         bx = 52;
         ctx.fillStyle = 'rgba(74, 50, 40, 0.22)';
-        ctx.fillRect(bx + 1, by + 33, 30, 4);
-        drawHiResBaby(ctx, bx, by, weekData.week, weekData.stage, scene, 'sleep', 'sleepy', true, false);
+        ctx.fillRect(bx + 1, footY - 2, 30, 4);
+        drawHiResBaby(ctx, bx, footY, weekData.week, weekData.stage, scene, 'sleep', 'sleepy', true, false);
 
         // 충전 배터리 도트 UI (오른쪽)
         const chargeLevel = Math.floor(t * 3) % 4;
@@ -171,9 +173,9 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
       } else if (isPoolScene && !isTapHappy) {
         // 튜브 타고 둥둥 수영!
         bx = 64 + Math.round(Math.sin(t * 1.4) * 14);
-        const swimY = by + Math.round(Math.sin(t * 3.2) * 1.8);
+        const swimFootY = footY + Math.round(Math.sin(t * 3.2) * 2);
         flipX = Math.cos(t * 1.4) < 0;
-        drawHiResBaby(ctx, bx, swimY, weekData.week, weekData.stage, scene, 'swim', mood, blink, flipX);
+        drawHiResBaby(ctx, bx, swimFootY, weekData.week, weekData.stage, scene, 'swim', mood, blink, flipX);
 
         for (let i = 0; i < 6; i++) {
           const prog = (t * 0.75 + i * 0.17) % 1;
@@ -214,10 +216,9 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
 
         const hopY = isTapHappy ? -Math.round(Math.abs(Math.sin(t * 12)) * 6) : 0;
 
-        // 바닥 픽셀 타원 그림자 (성장 크기에 연동!)
-        const shadowW = Math.round(20 * growthScale);
-        ctx.fillStyle = 'rgba(74, 47, 36, 0.24)';
-        ctx.fillRect(bx + 16 - Math.round(shadowW / 2), by + 34, shadowW, 3);
+        // 바닥 픽셀 타원 그림자 (정수 폭!)
+        ctx.fillStyle = 'rgba(54, 31, 23, 0.24)';
+        ctx.fillRect(bx + 16 - Math.round(growth.shadowW / 2), footY - 1, growth.shadowW, 3);
 
         // 포즈 결정
         let pose: BabyPose = 'idle';
@@ -242,7 +243,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         drawHiResBaby(
           ctx,
           bx,
-          by + hopY,
+          footY + hopY,
           weekData.week,
           weekData.stage,
           scene,
