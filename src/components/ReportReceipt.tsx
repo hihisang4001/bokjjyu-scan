@@ -1,5 +1,14 @@
 import React from 'react';
-import { HeartHandshake, ShieldAlert, Sparkles, Stethoscope, RotateCcw, BookOpen, Check } from 'lucide-react';
+import {
+  HeartHandshake,
+  ShieldAlert,
+  Sparkles,
+  Stethoscope,
+  RotateCcw,
+  BookOpen,
+  Check,
+  Gift,
+} from 'lucide-react';
 import type { ResolvedSymptom } from '../data/symptoms';
 import type { WeekData } from '../types';
 
@@ -8,6 +17,7 @@ interface ReportReceiptProps {
   activeSymptom: ResolvedSymptom | null;
   symptomSaved?: boolean;
   onSaveSymptomLog?: () => void;
+  onOpenWeeklyGift?: () => void;
   onResetSymptom: () => void;
   onOpenSafety: () => void;
 }
@@ -17,6 +27,7 @@ export const ReportReceipt: React.FC<ReportReceiptProps> = ({
   activeSymptom,
   symptomSaved = false,
   onSaveSymptomLog,
+  onOpenWeeklyGift,
   onResetSymptom,
   onOpenSafety,
 }) => {
@@ -34,7 +45,24 @@ export const ReportReceipt: React.FC<ReportReceiptProps> = ({
           {weekData.projectTitle}
         </h2>
 
+        <div className="weekly-new-item-bar">
+          <span className="weekly-new-item-text">
+            <strong>🎁 {weekData.week}주 신규:</strong> {weekData.newItemEmoji}{' '}
+            {weekData.newItemName}
+          </span>
+          {onOpenWeeklyGift && (
+            <button type="button" className="gift-reopen-btn" onClick={onOpenWeeklyGift}>
+              <Gift size={12} /> 선물 열기
+            </button>
+          )}
+        </div>
+
         <div className="receipt-rows">
+          <div className="receipt-row dad-letter-row">
+            <span className="row-label">💌 아빠의 {weekData.week}주차 응원 쪽지</span>
+            <p className="row-text">“{weekData.dadNote}”</p>
+          </div>
+
           <div className="receipt-row">
             <span className="row-label">
               <Stethoscope size={14} /> 실제 발달

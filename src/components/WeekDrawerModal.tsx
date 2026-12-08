@@ -129,11 +129,15 @@ export const WeekDrawerModal: React.FC<WeekDrawerModalProps> = ({
                         <div className="week-tile-body">
                           {isUnlocked ? (
                             <>
-                              <span className="week-fruit">{w.sizeFruit}</span>
-                              <span className="week-proj">{w.projectTitle}</span>
+                              <span className="week-fruit">
+                                {w.newItemEmoji} {w.newItemName}
+                              </span>
+                              <span className="week-proj">
+                                {w.sizeFruit} · {w.projectTitle}
+                              </span>
                             </>
                           ) : (
-                            <span className="week-sealed">봉인됨</span>
+                            <span className="week-sealed">🎁 봉인된 선물</span>
                           )}
                         </div>
                       </button>

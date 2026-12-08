@@ -219,8 +219,8 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         !hasActiveInteraction &&
         ((weekData.stage === 4 && scene === 'idle') || scene === 'bubbles');
 
-      // 1) 6단계 진화하는 16비트 픽셀 방
-      drawPixelRoom(ctx, weekData.stage, t, isNight);
+      // 1) 4~40주 매주 1개씩 누적 업그레이드되는 16비트 픽셀 방
+      drawPixelRoom(ctx, weekData.week, weekData.stage, t, isNight);
 
       // 왼쪽 벽 성장 눈금표
       const growthRatio = Math.max(0.08, Math.min(1, (weekData.week - 4) / 36));

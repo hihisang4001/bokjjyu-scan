@@ -18,6 +18,7 @@ import { SafetyModal } from './components/SafetyModal';
 import { AllSymptomsModal } from './components/AllSymptomsModal';
 import { TalkModal } from './components/TalkModal';
 import { BondJournalModal } from './components/BondJournalModal';
+import { WeeklyGiftModal } from './components/WeeklyGiftModal';
 import {
   DEFAULT_EDD_ISO,
   calculatePregnancyStatus,
@@ -104,6 +105,7 @@ export const App: React.FC = () => {
   const [allSymptomsOpen, setAllSymptomsOpen] = useState(false);
   const [talkOpen, setTalkOpen] = useState(false);
   const [journalOpen, setJournalOpen] = useState(false);
+  const [giftModalWeek, setGiftModalWeek] = useState<number | null>(null);
 
   // 아빠용 숨은 미리보기 모드 (타이틀 5회 연속 탭)
   const [dadPreview, setDadPreview] = useState(false);
@@ -145,6 +147,7 @@ export const App: React.FC = () => {
       const prevSeen = Number(localStorage.getItem(LS_LAST_WEEK_KEY));
       if (prevSeen && status.unlockedMaxWeek > prevSeen) {
         setUnlockBannerWeek(status.unlockedMaxWeek);
+        setGiftModalWeek(status.unlockedMaxWeek);
         scannerSound.play('unlock');
       }
       localStorage.setItem(LS_LAST_WEEK_KEY, String(status.unlockedMaxWeek));
@@ -585,11 +588,18 @@ export const App: React.FC = () => {
           <div className="unlock-banner">
             <Sparkles size={15} />
             <span>
-              <strong>LV UP! {unlockBannerWeek}주차 해금!</strong>{' '}
-              {getWeekData(unlockBannerWeek).unlockHeadline}
+              <strong>LV UP! {unlockBannerWeek}주차 선물 도착!</strong>{' '}
+              {getWeekData(unlockBannerWeek).newItemEmoji}{' '}
+              {getWeekData(unlockBannerWeek).newItemName}
             </span>
-            <button type="button" onClick={() => setUnlockBannerWeek(null)}>
-              확인
+            <button
+              type="button"
+              onClick={() => {
+                setGiftModalWeek(unlockBannerWeek);
+                setUnlockBannerWeek(null);
+              }}
+            >
+              선물 열기
             </button>
           </div>
         )}
@@ -742,6 +752,10 @@ export const App: React.FC = () => {
             savedSymptomKey === `${sceneKey}-${activeSymptom.id}`
           }
           onSaveSymptomLog={handleSaveCurrentSymptomLog}
+          onOpenWeeklyGift={() => {
+            scannerSound.play('click');
+            setGiftModalWeek(weekData.week);
+          }}
           onResetSymptom={() => {
             clearInteraction();
             setActiveSymptomId(null);
@@ -760,7 +774,12 @@ export const App: React.FC = () => {
         </footer>
       </main>
 
-      {/* 모달 6종 */}
+      {/* 모달 7종 */}
+      <WeeklyGiftModal
+        weekData={giftModalWeek !== null ? getWeekData(giftModalWeek) : null}
+        onClose={() => setGiftModalWeek(null)}
+      />
+
       <BondJournalModal
         open={journalOpen}
         bondHearts={bondHearts}

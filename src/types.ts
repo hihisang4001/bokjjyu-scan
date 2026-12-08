@@ -98,6 +98,9 @@ export interface WeekData {
   devFact: string;
   momTip: string;
   dadChance: string;
+  newItemEmoji: string;
+  newItemName: string;
+  dadNote: string;
 }
 
 export interface SymptomOverride {

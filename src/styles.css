@@ -1515,3 +1515,212 @@ body {
   background: var(--yellow-soft);
   color: var(--wood);
 }
+
+/* ==================== 주간 신규 아이템 바 & 선물 상자 언박싱 ==================== */
+.weekly-new-item-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #fff5d6;
+  border: 1.5px solid var(--yellow-deep);
+}
+
+.weekly-new-item-text {
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 11.5px;
+  color: var(--wood);
+}
+
+.gift-reopen-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1.5px solid var(--wood);
+  background: var(--yellow);
+  color: var(--wood);
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.dad-letter-row {
+  background: #fff2ef;
+  border: 1.5px solid #ebb8ae;
+}
+
+.gift-body {
+  padding: 18px 16px 20px;
+}
+
+.gift-box-stage {
+  width: 100%;
+  border: 2px dashed var(--wood-light);
+  background: #fffdf7;
+  border-radius: 16px;
+  padding: 26px 14px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.gift-box-pixel {
+  position: relative;
+  width: 72px;
+  height: 70px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: giftBounce 0.9s ease-in-out infinite;
+}
+
+@keyframes giftBounce {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  30% { transform: translateY(-7px) rotate(-3deg); }
+  60% { transform: translateY(0) rotate(3deg); }
+}
+
+.gift-ribbon-top {
+  width: 26px;
+  height: 12px;
+  border: 3px solid var(--wood);
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: var(--coral);
+}
+
+.gift-lid {
+  width: 72px;
+  height: 16px;
+  background: var(--yellow);
+  border: 3px solid var(--wood);
+  border-radius: 5px;
+  box-shadow: inset 0 3px 0 #fff5b3;
+}
+
+.gift-base {
+  position: relative;
+  width: 62px;
+  height: 40px;
+  background: #ffe07d;
+  border: 3px solid var(--wood);
+  border-top: none;
+  border-radius: 0 0 6px 6px;
+  display: flex;
+  justify-content: center;
+}
+
+.gift-ribbon-v {
+  width: 12px;
+  height: 100%;
+  background: var(--coral);
+  border-left: 2px solid var(--wood);
+  border-right: 2px solid var(--wood);
+}
+
+.gift-tap-title {
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 13.5px;
+  color: var(--wood);
+}
+
+.gift-tap-sub {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.gift-unboxed {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: receiptPop 0.22s ease-out;
+}
+
+.gift-item-reveal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px;
+  border-radius: 14px;
+  background: #fff5d6;
+  border: 2px solid var(--wood);
+  box-shadow: 0 3px 0 var(--yellow-deep);
+}
+
+.gift-item-emoji {
+  font-size: 34px;
+  line-height: 1;
+}
+
+.gift-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.gift-new-badge {
+  align-self: flex-start;
+  font-family: 'Galmuri11', monospace;
+  font-size: 9.5px;
+  background: var(--wood);
+  color: var(--yellow);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.gift-item-info strong {
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 15px;
+  color: var(--wood);
+}
+
+.gift-item-size {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.gift-headline {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.gift-dad-letter {
+  background: #fff2ef;
+  border: 2px solid #e7b5ab;
+  border-radius: 12px;
+  padding: 11px 12px;
+}
+
+.gift-letter-label {
+  display: block;
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 11.5px;
+  color: #9e413c;
+  margin-bottom: 5px;
+}
+
+.gift-dad-letter p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.gift-confirm-btn {
+  width: 100%;
+}
