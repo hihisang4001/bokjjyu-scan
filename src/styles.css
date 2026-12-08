@@ -1749,3 +1749,161 @@ body {
 .gift-confirm-btn {
   width: 100%;
 }
+
+/* ==================== 방 벽면 16비트 도트 가족사진 액자 ==================== */
+.room-couple-frame {
+  position: absolute;
+  z-index: 2;
+  width: 26%;
+  aspect-ratio: 4 / 3;
+  padding: 3px;
+  border: 2px solid #361f17;
+  border-radius: 3px;
+  background: linear-gradient(145deg, #c98f55 0%, #9b6436 100%);
+  box-shadow:
+    inset 0 0 0 1px #f2cf9b,
+    0 2px 0 rgba(54, 31, 23, 0.35),
+    0 4px 8px rgba(54, 31, 23, 0.16);
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.2s ease;
+}
+
+.room-couple-frame:hover {
+  transform: scale(1.04);
+}
+
+.room-couple-frame:active {
+  transform: scale(0.98);
+}
+
+.room-couple-frame.night-dim {
+  filter: brightness(0.7) saturate(0.84);
+}
+
+/* 액자 위 작은 황금 못 + 걸이 장식 */
+.room-frame-pin {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 5px;
+  height: 5px;
+  background: #f7c63e;
+  border: 1.5px solid #361f17;
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.room-frame-pin::before,
+.room-frame-pin::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  width: 1.5px;
+  height: 6px;
+  background: #5c4033;
+}
+
+.room-frame-pin::before {
+  left: -3px;
+  transform: rotate(35deg);
+}
+
+.room-frame-pin::after {
+  right: -3px;
+  transform: rotate(-35deg);
+}
+
+.room-frame-inner {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 1.5px;
+  background: #fff8eb;
+  border: 1px solid #5c4033;
+  overflow: hidden;
+}
+
+.room-frame-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* ==================== 가족사진 액자 확대 보기 모달 ==================== */
+.photo-modal-body {
+  padding: 14px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.photo-modal-wood-frame {
+  background: linear-gradient(155deg, #c68d53 0%, #8f5b31 100%);
+  border: 3px solid var(--wood);
+  border-radius: 12px;
+  padding: 10px 10px 9px;
+  box-shadow:
+    inset 0 0 0 2px #ecc48d,
+    0 5px 0 var(--wood);
+}
+
+.photo-modal-mat {
+  background: #fffaf0;
+  border: 2px solid var(--wood);
+  border-radius: 6px;
+  padding: 6px;
+}
+
+.photo-modal-pixel-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border: 1.5px solid #361f17;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.photo-modal-plaque {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #fff3c7;
+  border: 1.5px solid var(--wood);
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--wood);
+}
+
+.photo-modal-note {
+  background: #fff6e6;
+  border: 2px solid var(--wood-light);
+  border-radius: 11px;
+  padding: 10px 12px;
+}
+
+.photo-modal-note strong {
+  display: block;
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 11.5px;
+  color: var(--wood);
+  margin-bottom: 4px;
+}
+
+.photo-modal-note p {
+  margin: 0;
+  font-size: 12.8px;
+  line-height: 1.55;
+  color: var(--ink);
+  word-break: keep-all;
+}

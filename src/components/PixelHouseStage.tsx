@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { ActiveInteraction, DoodleScene, SnackId, WeekData } from '../types';
+import type { ActiveInteraction, DoodleScene, SnackId, StageId, WeekData } from '../types';
 import { TOUCH_SPEECHES_BY_STAGE } from '../data/weeks';
 import { PIXEL_H, PIXEL_W, drawPixelRoom } from '../pixel/rooms';
 import {
@@ -50,7 +50,18 @@ interface PixelHouseStageProps {
   bgmPlaying: boolean;
   onTapBokjjyu: () => void;
   onRubPet: () => void;
+  onOpenFamilyPhoto: () => void;
 }
+
+// 1~6단계 각 방의 벽면 가구(창문/시계/거울/현관문)와 겹치지 않는 가족사진 액자 위치
+const ROOM_FRAME_POS: Record<StageId, { left: string; top: string }> = {
+  1: { left: '10%', top: '32.5%' },
+  2: { left: '67.5%', top: '33.5%' },
+  3: { left: '35%', top: '32.5%' },
+  4: { left: '10%', top: '31.5%' },
+  5: { left: '66.5%', top: '33.5%' },
+  6: { left: '35%', top: '34.5%' },
+};
 
 interface PixelHeartPop {
   x: number;
@@ -129,6 +140,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
   bgmPlaying,
   onTapBokjjyu,
   onRubPet,
+  onOpenFamilyPhoto,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bubbleTailRef = useRef<HTMLSpanElement | null>(null);
@@ -1049,6 +1061,9 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
     }
   };
 
+  const framePos = ROOM_FRAME_POS[weekData.stage];
+  const isNightScene = scene === 'nightGym' && interaction === null;
+
   return (
     <div className="pixel-stage-frame">
       <div className="pixel-hud-bar">
@@ -1082,6 +1097,31 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           height={PIXEL_H}
           className="pixel-canvas"
         />
+
+        {/* 방 벽에 걸린 엄마·아빠 16비트 도트 가족사진 액자 (누르면 확대 보기!) */}
+        <button
+          type="button"
+          className={`room-couple-frame ${isNightScene ? 'night-dim' : ''}`}
+          style={{ left: framePos.left, top: framePos.top }}
+          onPointerDown={(e) => e.stopPropagation()}
+          onPointerUp={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenFamilyPhoto();
+          }}
+          aria-label="복쮸 방 벽에 걸린 엄마 아빠 도트 사진 액자 크게 보기"
+          title="엄마·아빠 가족사진 액자 크게 보기"
+        >
+          <span className="room-frame-pin" aria-hidden="true" />
+          <span className="room-frame-inner">
+            <img
+              src="./couple-frame-pixel.png"
+              alt="엄마 아빠 도트 가족사진"
+              className="room-frame-img"
+              draggable={false}
+            />
+          </span>
+        </button>
 
         {/* 방 안 상단에 복쮸를 향해 실시간으로 꼬리가 따라가는 픽셀 말풍선 */}
         <div className="bokjjyu-bubble-layer" aria-live="polite">

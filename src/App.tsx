@@ -19,6 +19,7 @@ import { AllSymptomsModal } from './components/AllSymptomsModal';
 import { TalkModal } from './components/TalkModal';
 import { BondJournalModal } from './components/BondJournalModal';
 import { WeeklyGiftModal } from './components/WeeklyGiftModal';
+import { FamilyPhotoModal } from './components/FamilyPhotoModal';
 import {
   DEFAULT_EDD_ISO,
   calculatePregnancyStatus,
@@ -106,6 +107,7 @@ export const App: React.FC = () => {
   const [talkOpen, setTalkOpen] = useState(false);
   const [journalOpen, setJournalOpen] = useState(false);
   const [giftModalWeek, setGiftModalWeek] = useState<number | null>(null);
+  const [familyPhotoOpen, setFamilyPhotoOpen] = useState(false);
 
   // 아빠용 숨은 미리보기 모드 (타이틀 5회 연속 탭)
   const [dadPreview, setDadPreview] = useState(false);
@@ -621,6 +623,10 @@ export const App: React.FC = () => {
           bgmPlaying={bgmEnabled}
           onTapBokjjyu={handleTapBokjjyu}
           onRubPet={handlePetBokjjyu}
+          onOpenFamilyPhoto={() => {
+            scannerSound.play('sparkle');
+            setFamilyPhotoOpen(true);
+          }}
         />
 
         {/* 엄마 ↔ 복쮸 교감 도크 ('복쮸랑 놀기') */}
@@ -824,6 +830,11 @@ export const App: React.FC = () => {
         activeSymptomId={activeSymptomId}
         onSelectSymptom={handleSelectSymptom}
         onClose={() => setAllSymptomsOpen(false)}
+      />
+
+      <FamilyPhotoModal
+        open={familyPhotoOpen}
+        onClose={() => setFamilyPhotoOpen(false)}
       />
     </div>
   );

@@ -275,13 +275,13 @@ export function drawPixelRoom(
         ctx.fillRect(62, 85 + F, 36, 6);
       }
 
-      // [10주~] 🖼️ 벽면 하트 액자
+      // [10주~] 🖼️ 벽면 미니 하트 액자 (오른쪽 벽 가족사진 액자 옆 중앙 벽)
       if (week >= 10) {
         ctx.fillStyle = '#5C4033';
-        ctx.fillRect(118, 24 + W, 22, 18);
+        ctx.fillRect(68, 24 + W, 22, 18);
         ctx.fillStyle = '#FFF8EB';
-        ctx.fillRect(120, 26 + W, 18, 14);
-        drawSprite(ctx, PROP_HEART, 125, 29 + W, BASE_PALETTE);
+        ctx.fillRect(70, 26 + W, 18, 14);
+        drawSprite(ctx, PROP_HEART, 75, 29 + W, BASE_PALETTE);
       }
 
       // [11주~] 🧰 빨간 공구함 + 창턱 미니 화분
@@ -485,18 +485,18 @@ export function drawPixelRoom(
         ctx.fillRect(135, ballY + 5, 4, 4);
       }
 
-      // [22주~] ⛱️ 풀사이드 줄무늬 미니 파라솔!
+      // [22주~] ⛱️ 풀사이드 줄무늬 미니 파라솔! (왼쪽 가족사진 액자 아래 데크에 깔끔하게)
       if (week >= 22) {
         ctx.fillStyle = '#5C4033';
-        ctx.fillRect(25, 48 + W, 2, 18);
+        ctx.fillRect(25, 53 + W, 2, 15);
         ctx.fillStyle = '#361F17';
-        ctx.fillRect(14, 41 + W, 24, 8);
+        ctx.fillRect(14, 47 + W, 24, 7);
         ctx.fillStyle = '#FF7E72';
-        ctx.fillRect(15, 42 + W, 6, 6);
-        ctx.fillRect(27, 42 + W, 6, 6);
+        ctx.fillRect(15, 48 + W, 6, 5);
+        ctx.fillRect(27, 48 + W, 6, 5);
         ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(21, 42 + W, 6, 6);
-        ctx.fillRect(33, 42 + W, 4, 6);
+        ctx.fillRect(21, 48 + W, 6, 5);
+        ctx.fillRect(33, 48 + W, 4, 5);
       }
 
       // [23주~] 📻 민트 수영장 라디오 + 음표!
@@ -582,17 +582,17 @@ export function drawPixelRoom(
         ctx.fillRect(33, 81 + F, 1, 4);
       }
 
-      // [30주~] ⏰ 30주 돌파 별 벽시계
+      // [30주~] ⏰ 30주 돌파 별 벽시계 (창문 오른쪽 벽면)
       if (week >= 30) {
         ctx.fillStyle = '#361F17';
-        ctx.fillRect(122, 18 + W, 16, 16);
+        ctx.fillRect(49, 19 + W, 15, 15);
         ctx.fillStyle = '#F7C63E';
-        ctx.fillRect(123, 19 + W, 14, 14);
+        ctx.fillRect(50, 20 + W, 13, 13);
         ctx.fillStyle = '#FFFDF7';
-        ctx.fillRect(125, 21 + W, 10, 10);
+        ctx.fillRect(52, 22 + W, 9, 9);
         ctx.fillStyle = '#361F17';
-        ctx.fillRect(129, 23 + W, 2, 4);
-        ctx.fillRect(129, 26 + W, 4, 2);
+        ctx.fillRect(56, 24 + W, 2, 3);
+        ctx.fillRect(56, 26 + W, 3, 2);
       }
 
       // [31주~] 🎠 나무 흔들 목마 장난감
@@ -612,15 +612,15 @@ export function drawPixelRoom(
         drawSprite(ctx, PROP_BOX, 126, 64 + W, BASE_PALETTE);
       }
 
-      // [33주~] 🛡️ 황금 면역 방패 액자
+      // [33주~] 🛡️ 황금 면역 방패 액자 (오른쪽 가족사진 액자 왼쪽)
       if (week >= 33) {
         ctx.fillStyle = '#361F17';
-        ctx.fillRect(98, 22 + W, 14, 15);
+        ctx.fillRect(88, 25 + W, 14, 15);
         ctx.fillStyle = '#F7C63E';
-        ctx.fillRect(99, 23 + W, 12, 12);
+        ctx.fillRect(89, 26 + W, 12, 12);
         ctx.fillStyle = '#FFF5B3';
-        ctx.fillRect(100, 24 + W, 4, 9);
-        drawSprite(ctx, PROP_HEART, 101, 25 + W, BASE_PALETTE);
+        ctx.fillRect(90, 27 + W, 4, 9);
+        drawSprite(ctx, PROP_HEART, 91, 28 + W, BASE_PALETTE);
       }
 
       // [34주~] 👕 아기 꼬까옷 행거 & 이삿짐 박스 2단
@@ -680,20 +680,17 @@ export function drawPixelRoom(
       drawSprite(ctx, PROP_SUITCASE, 108, 65 + W, BASE_PALETTE);
       drawSprite(ctx, PROP_PLANT, 10, 64 + W, BASE_PALETTE);
 
-      // [37주~] 👑 황금 만삭 왕관 액자!
+      // [37주~] 👑 황금 만삭 왕관 장식! (중앙 가족사진 액자 바로 위에 빛나는 왕관!)
       if (week >= 37) {
         ctx.fillStyle = '#361F17';
-        ctx.fillRect(72, 20 + W, 22, 16);
-        ctx.fillStyle = '#FFF8EA';
-        ctx.fillRect(74, 22 + W, 18, 12);
-        // 도트 왕관
+        ctx.fillRect(69, 44, 14, 8);
         ctx.fillStyle = '#F7C63E';
-        ctx.fillRect(77, 27 + W, 12, 4);
-        ctx.fillRect(77, 24 + W, 2, 3);
-        ctx.fillRect(82, 23 + W, 2, 4);
-        ctx.fillRect(87, 24 + W, 2, 3);
+        ctx.fillRect(70, 48, 12, 3);
+        ctx.fillRect(70, 45, 2, 3);
+        ctx.fillRect(75, 44, 2, 4);
+        ctx.fillRect(80, 45, 2, 3);
         ctx.fillStyle = '#FF7E72';
-        ctx.fillRect(82, 28 + W, 2, 2);
+        ctx.fillRect(75, 48, 2, 2);
       }
 
       // [38주~] 👟 현관 앞 빨간 아기 꼬까신 한 켤레!
