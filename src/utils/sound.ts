@@ -255,6 +255,15 @@ class RetroSoundEngine {
         break;
     }
   }
+
+  /**
+   * 미니게임용 맑은 8비트 오르골 단일 음표 재생 (비눗방울 톡톡 / 리듬 태교)
+   */
+  public playNote(freq: number, duration = 0.24, volume = 0.055): void {
+    if (!this.enabled) return;
+    this.playTone(freq, duration, 'sine', volume, 0);
+    this.playTone(freq * 2, duration * 0.5, 'triangle', volume * 0.28, 0.01);
+  }
 }
 
 export const scannerSound = new RetroSoundEngine();

@@ -19,6 +19,8 @@ import { AllSymptomsModal } from './components/AllSymptomsModal';
 import { TalkModal } from './components/TalkModal';
 import { WeeklyGiftModal } from './components/WeeklyGiftModal';
 import { FamilyPhotoModal } from './components/FamilyPhotoModal';
+import { MiniGameHubModal } from './components/games/MiniGameHubModal';
+import type { MiniGameBestScores, MiniGameResult } from './components/games/types';
 import {
   DEFAULT_EDD_ISO,
   calculatePregnancyStatus,
@@ -47,6 +49,7 @@ const LS_SOUND_KEY = 'bokjjyu_sound_enabled_v1';
 const LS_LAST_WEEK_KEY = 'bokjjyu_last_seen_week_v1';
 const LS_HEARTS_KEY = 'bokjjyu_bond_hearts_v1';
 const LS_NUTRITION_KEY = 'bokjjyu_nutrition_daily_v1';
+const LS_GAME_BEST_KEY = 'bokjjyu_minigame_best_v1';
 
 function getTodayDateKey(): string {
   const d = new Date();
@@ -127,6 +130,15 @@ export const App: React.FC = () => {
   const [talkOpen, setTalkOpen] = useState(false);
   const [giftModalWeek, setGiftModalWeek] = useState<number | null>(null);
   const [familyPhotoOpen, setFamilyPhotoOpen] = useState(false);
+  const [miniGameOpen, setMiniGameOpen] = useState(false);
+  const [gameBestScores, setGameBestScores] = useState<MiniGameBestScores>(() => {
+    try {
+      const raw = localStorage.getItem(LS_GAME_BEST_KEY);
+      return raw ? (JSON.parse(raw) as MiniGameBestScores) : {};
+    } catch {
+      return {};
+    }
+  });
 
   // 아빠용 숨은 미리보기 모드 (타이틀 5회 연속 탭)
   const [dadPreview, setDadPreview] = useState(false);
@@ -511,6 +523,67 @@ export const App: React.FC = () => {
     );
   };
 
+  // 미니게임 완료 시 최고 기록 저장 + 교감 하트 & 오늘의 영양 보너스 지급!
+  const handleCompleteMiniGame = (res: MiniGameResult) => {
+    scannerSound.play('milestone');
+
+    // 최고 기록 갱신
+    setGameBestScores((prev) => {
+      const oldBest = prev[res.gameId];
+      const isBetter =
+        oldBest === undefined ||
+        (res.lowerIsBetter ? res.score < oldBest : res.score > oldBest);
+      if (!isBetter) return prev;
+      const next = { ...prev, [res.gameId]: res.score };
+      try {
+        localStorage.setItem(LS_GAME_BEST_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+
+    // 교감 하트 적립
+    setBondHearts((prev) => {
+      const next = prev + res.heartsEarned;
+      try {
+        localStorage.setItem(LS_HEARTS_KEY, String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+
+    // 오늘의 영양 게이지 충전
+    if (res.nutritionEarned > 0) {
+      setNutrition((prev) => {
+        const next = Math.min(100, prev + res.nutritionEarned);
+        try {
+          localStorage.setItem(
+            LS_NUTRITION_KEY,
+            JSON.stringify({ date: getTodayDateKey(), value: next })
+          );
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    }
+
+    // 방에 돌아왔을 때 복쮸의 반가운 축하 반응 세팅
+    startInteraction(
+      {
+        kind: 'pet',
+        startedAt: performance.now(),
+        speech: res.bokjjyuReaction,
+        mood: 'happy',
+      },
+      '🎮 미니게임 완료!',
+      5200
+    );
+    showToast(`🎮 ${res.summaryText} · ❤️ +${res.heartsEarned} · 🍼 +${res.nutritionEarned}%`);
+  };
+
   return (
     <div className="app-viewport">
       <main className="game-shell">
@@ -781,6 +854,23 @@ export const App: React.FC = () => {
               ))}
             </div>
           )}
+
+          {/* 복쮸랑 미니게임 오락실 진입 버튼 */}
+          <button
+            type="button"
+            className="minigame-launch-btn"
+            onClick={() => {
+              scannerSound.play('click');
+              setSnackTrayOpen(false);
+              setMiniGameOpen(true);
+            }}
+          >
+            <span className="minigame-launch-left">
+              <span>🎮</span>
+              <strong>복쮸랑 미니게임 하기</strong>
+            </span>
+            <span className="minigame-launch-badge">5종 · ❤️ & 🍼 보너스</span>
+          </button>
         </section>
 
         {/* 하단 도트 게임 액션 패드 ('오늘의 신호') */}
@@ -896,6 +986,14 @@ export const App: React.FC = () => {
         open={familyPhotoOpen}
         week={weekData.week}
         onClose={() => setFamilyPhotoOpen(false)}
+      />
+
+      <MiniGameHubModal
+        open={miniGameOpen}
+        stage={weekData.stage}
+        bestScores={gameBestScores}
+        onCompleteGame={handleCompleteMiniGame}
+        onClose={() => setMiniGameOpen(false)}
       />
     </div>
   );

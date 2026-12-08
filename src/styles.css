@@ -2100,3 +2100,423 @@ body {
   color: #b06f10;
   font-weight: 700;
 }
+
+/* ==================== 🎮 복쮸 미니 오락실 버튼 & 게임 스테이지 ==================== */
+.minigame-launch-btn {
+  margin-top: 8px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 2px solid var(--wood);
+  background: linear-gradient(180deg, #fff6cf 0%, #ffe699 100%);
+  color: var(--wood);
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 var(--wood);
+  transition: transform 0.06s ease, box-shadow 0.06s ease;
+}
+
+.minigame-launch-btn:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.minigame-launch-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.minigame-launch-left span {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.minigame-launch-left strong {
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.minigame-launch-badge {
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  background: #fffdf6;
+  color: var(--wood);
+  border: 1.5px solid var(--wood);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.minigame-modal {
+  max-height: 90dvh;
+}
+
+.minigame-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.minigame-body {
+  padding: 12px 14px 18px;
+}
+
+.minigame-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.minigame-card-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 2px solid var(--wood);
+  background: #fffdf7;
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--wood-light);
+  transition: transform 0.06s ease, box-shadow 0.06s ease, background 0.1s ease;
+}
+
+.minigame-card-btn:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.minigame-card-emoji {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 2px solid var(--wood);
+  background: #fff5d6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+}
+
+.minigame-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.minigame-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.minigame-card-top strong {
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 13px;
+  color: var(--wood);
+}
+
+.minigame-card-tag {
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 9.5px;
+  background: #effaf5;
+  color: #2f7a62;
+  border: 1px solid #96d6bf;
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.minigame-card-info p {
+  margin: 0 0 4px;
+  font-size: 11.8px;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
+.minigame-card-best {
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #b06f10;
+}
+
+.minigame-hub-tip {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--ink-muted);
+  padding: 6px 8px;
+  background: #f7edda;
+  border-radius: 8px;
+}
+
+/* 공통 게임 스테이지 */
+.minigame-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.minigame-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 2px solid var(--wood);
+  background: #fff6df;
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--wood);
+}
+
+.minigame-canvas-wrap {
+  position: relative;
+  border: 3px solid var(--wood);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff5df;
+  user-select: none;
+  touch-action: none;
+}
+
+.minigame-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  cursor: pointer;
+}
+
+.minigame-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: rgba(255, 250, 240, 0.93);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 18px 16px;
+  gap: 10px;
+}
+
+.minigame-overlay h4 {
+  margin: 0;
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 15.5px;
+  color: var(--wood);
+}
+
+.minigame-overlay p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+.minigame-reward-line {
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 11.5px !important;
+  font-weight: 700;
+  color: #b05b10 !important;
+  background: #fff3c7;
+  border: 1.5px solid var(--wood);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+/* 비눗방울 아레나 */
+.bubble-arena {
+  position: relative;
+  width: 100%;
+  height: 310px;
+  border: 3px solid var(--wood);
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #dff8f2 0%, #bceee3 65%, #8de0d2 100%);
+  user-select: none;
+  touch-action: none;
+}
+
+.bubble-orb {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  border: 2px solid rgba(54, 31, 23, 0.72);
+  background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.45) 55%, rgba(126, 224, 195, 0.55) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(54, 31, 23, 0.16);
+}
+
+.bubble-orb.bubble-heart {
+  background: radial-gradient(circle at 30% 28%, #fff 0%, #ffd5dc 65%, #ff9ea8 100%);
+}
+
+.bubble-orb.bubble-star {
+  background: radial-gradient(circle at 30% 28%, #fff 0%, #fff1b8 65%, #f7c63e 100%);
+}
+
+.bubble-orb:active {
+  transform: translate(-50%, -50%) scale(0.84);
+}
+
+.bubble-pop-text {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-family: 'Galmuri11', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--wood);
+  text-shadow: 0 1px 0 #fff;
+  pointer-events: none;
+  animation: nutritionPopFloat 0.52s ease-out forwards;
+}
+
+/* 짝맞추기 메모리 카드 */
+.memory-cheer-bar {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #fffdf7;
+  border: 1.5px solid var(--wood-light);
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 11.5px;
+  color: var(--ink);
+  text-align: center;
+  word-break: keep-all;
+}
+
+.memory-grid-wrap {
+  position: relative;
+  min-height: 270px;
+}
+
+.memory-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+
+.memory-card {
+  aspect-ratio: 4 / 4.4;
+  border-radius: 10px;
+  border: 2px solid var(--wood);
+  background: linear-gradient(145deg, #f7c63e 0%, #e4a924 100%);
+  box-shadow: 0 3px 0 var(--wood);
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, background 0.16s ease;
+}
+
+.memory-card:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.memory-card.open {
+  background: #fffdf7;
+}
+
+.memory-card.matched {
+  background: #e3f8f0;
+  border-color: #3f9c7e;
+  box-shadow: 0 2px 0 #8bd1ba;
+}
+
+.memory-card-back {
+  font-family: 'Galmuri11', monospace;
+  font-size: 20px;
+  color: var(--wood);
+}
+
+.memory-card-emoji {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.memory-card-photo {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1.5px solid var(--wood);
+}
+
+.memory-card-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* 타워 쌓기 & 리듬 태교 오버레이 */
+.tower-perfect-banner,
+.rhythm-judge-pill {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--yellow);
+  color: var(--wood);
+  border: 2px solid var(--wood);
+  padding: 3px 10px;
+  border-radius: 999px;
+  box-shadow: 0 2px 0 var(--wood);
+  pointer-events: none;
+  animation: receiptPop 0.16s ease-out;
+}
+
+.rhythm-tap-pad {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  z-index: 4;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 2px solid var(--wood);
+  background: rgba(255, 245, 214, 0.94);
+  color: var(--wood);
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--wood);
+}
+
+.rhythm-tap-pad:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
