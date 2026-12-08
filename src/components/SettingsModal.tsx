@@ -1,0 +1,163 @@
+import React, { useState, useEffect } from 'react';
+import { X, Calendar, RotateCcw, Smartphone } from 'lucide-react';
+import {
+  DEFAULT_EDD_ISO,
+  computeEddFromCurrentGA,
+  formatDisplayDate,
+} from '../utils/pregnancy';
+import type { PregnancyStatus } from '../types';
+
+interface SettingsModalProps {
+  open: boolean;
+  status: PregnancyStatus;
+  onSaveEdd: (newEddIso: string) => void;
+  onClose: () => void;
+}
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  open,
+  status,
+  onSaveEdd,
+  onClose,
+}) => {
+  const [eddInput, setEddInput] = useState(status.eddIso);
+  const [gaWeeks, setGaWeeks] = useState(status.weeks);
+  const [gaDays, setGaDays] = useState(status.days);
+  const [mode, setMode] = useState<'ga' | 'edd'>('ga');
+
+  useEffect(() => {
+    if (open) {
+      setEddInput(status.eddIso);
+      setGaWeeks(status.weeks);
+      setGaDays(status.days);
+    }
+  }, [open, status]);
+
+  if (!open) return null;
+
+  const handleApply = () => {
+    if (mode === 'ga') {
+      const computed = computeEddFromCurrentGA(gaWeeks, gaDays);
+      onSaveEdd(computed);
+    } else if (eddInput) {
+      onSaveEdd(eddInput);
+    }
+    onClose();
+  };
+
+  const handleResetDefault = () => {
+    onSaveEdd(DEFAULT_EDD_ISO);
+    onClose();
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="스캐너 설정">
+      <div className="modal-sheet modal-compact" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <div>
+            <h3>스캐너 기준일 설정</h3>
+            <p className="modal-sub">
+              병원에서 최종 예정일이 조정되면 언제든 바꿀 수 있어요.
+            </p>
+          </div>
+          <button type="button" className="icon-close-btn" onClick={onClose} aria-label="닫기">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="settings-body">
+          <div className="segmented-tabs">
+            <button
+              type="button"
+              className={mode === 'ga' ? 'active' : ''}
+              onClick={() => setMode('ga')}
+            >
+              오늘 주수로 맞추기
+            </button>
+            <button
+              type="button"
+              className={mode === 'edd' ? 'active' : ''}
+              onClick={() => setMode('edd')}
+            >
+              출산 예정일 입력
+            </button>
+          </div>
+
+          {mode === 'ga' ? (
+            <div className="setting-box">
+              <label className="setting-label">오늘 기준 임신 주수</label>
+              <div className="ga-picker-row">
+                <div className="ga-select-wrap">
+                  <select
+                    value={gaWeeks}
+                    onChange={(e) => setGaWeeks(Number(e.target.value))}
+                    aria-label="임신 주차"
+                  >
+                    {Array.from({ length: 37 }, (_, i) => i + 4).map((w) => (
+                      <option key={w} value={w}>
+                        {w}주
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="ga-select-wrap">
+                  <select
+                    value={gaDays}
+                    onChange={(e) => setGaDays(Number(e.target.value))}
+                    aria-label="임신 일수"
+                  >
+                    {[0, 1, 2, 3, 4, 5, 6].map((d) => (
+                      <option key={d} value={d}>
+                        {d}일차
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <p className="setting-preview">
+                계산된 예정일:{' '}
+                <strong>{formatDisplayDate(computeEddFromCurrentGA(gaWeeks, gaDays))}</strong>
+              </p>
+            </div>
+          ) : (
+            <div className="setting-box">
+              <label className="setting-label" htmlFor="edd-date-input">
+                <Calendar size={14} /> 출산 예정일 (40주 0일)
+              </label>
+              <input
+                id="edd-date-input"
+                type="date"
+                className="date-input"
+                value={eddInput}
+                onChange={(e) => setEddInput(e.target.value)}
+              />
+            </div>
+          )}
+
+          <div className="settings-actions">
+            <button type="button" className="secondary-btn" onClick={handleResetDefault}>
+              <RotateCcw size={14} /> 기본값 복원
+            </button>
+            <button type="button" className="primary-btn" onClick={handleApply}>
+              저장하기
+            </button>
+          </div>
+
+          <div className="pwa-tip-box">
+            <div className="pwa-tip-title">
+              <Smartphone size={14} /> 스마트폰 홈 화면에 앱처럼 추가하기
+            </div>
+            <ul>
+              <li>
+                <strong>아이폰(Safari)</strong>: 하단 공유 버튼 → <em>홈 화면에 추가</em>
+              </li>
+              <li>
+                <strong>갤럭시(Chrome)</strong>: 우측 상단 메뉴(⋮) → <em>홈 화면에 추가</em>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
