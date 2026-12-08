@@ -7,6 +7,7 @@ import { BubblePopGame } from './BubblePopGame';
 import { MemoryMatchGame } from './MemoryMatchGame';
 import { HouseTowerGame } from './HouseTowerGame';
 import { HeartbeatRhythmGame } from './HeartbeatRhythmGame';
+import { PenguinJumpGame } from './PenguinJumpGame';
 import type { MiniGameBestScores, MiniGameId, MiniGameResult } from './types';
 
 interface MiniGameHubModalProps {
@@ -26,6 +27,15 @@ const GAME_CATALOG: {
   bestPrefix: string;
   bestUnit: string;
 }[] = [
+  {
+    id: 'runner',
+    emoji: '🐧',
+    title: '복쮸의 빙판 대모험',
+    desc: '2단 점프로 장애물 피하며 앞으로 쭉쭉 달리기!',
+    tag: '🏃 NEW 러너',
+    bestPrefix: '최고',
+    bestUnit: 'm',
+  },
   {
     id: 'catch',
     emoji: '🍓',
@@ -66,8 +76,8 @@ const GAME_CATALOG: {
     id: 'rhythm',
     emoji: '💓',
     title: '두근두근 리듬 태교',
-    desc: '오르골 박자에 맞춰 하트 음표를 톡톡 누르기',
-    tag: '🎹 8비트 리듬',
+    desc: '3레인 고속 오르골 박자 + 동시타 도전 모드!',
+    tag: '🔥 3레인 리듬',
     bestPrefix: '최고',
     bestUnit: '점',
   },
@@ -181,6 +191,12 @@ export const MiniGameHubModal: React.FC<MiniGameHubModalProps> = ({
                 <span>모든 미니게임은 게임오버 스트레스 없이 편안하게 즐길 수 있어요!</span>
               </div>
             </div>
+          ) : activeGame === 'runner' ? (
+            <PenguinJumpGame
+              stage={stage}
+              bestDistance={bestScores.runner}
+              onComplete={onCompleteGame}
+            />
           ) : activeGame === 'catch' ? (
             <SnackCatchGame
               stage={stage}

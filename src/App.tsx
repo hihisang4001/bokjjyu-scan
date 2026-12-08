@@ -869,7 +869,7 @@ export const App: React.FC = () => {
               <span>🎮</span>
               <strong>복쮸랑 미니게임 하기</strong>
             </span>
-            <span className="minigame-launch-badge">5종 · ❤️ & 🍼 보너스</span>
+            <span className="minigame-launch-badge">6종 · ❤️ & 🍼 보너스</span>
           </button>
         </section>
 

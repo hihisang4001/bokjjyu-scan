@@ -1,4 +1,4 @@
-export type MiniGameId = 'catch' | 'bubbles' | 'memory' | 'tower' | 'rhythm';
+export type MiniGameId = 'catch' | 'bubbles' | 'memory' | 'tower' | 'rhythm' | 'runner';
 
 export interface MiniGameResult {
   gameId: MiniGameId;
