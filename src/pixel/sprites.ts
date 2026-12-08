@@ -281,3 +281,65 @@ export const PROP_MOON: readonly string[] = [
   '..OYYYO..',
   '...OOOO..',
 ];
+
+// ==================== 교감용 도트 간식 & 손길 스프라이트 ====================
+
+export const PROP_STRAWBERRY: readonly string[] = [
+  '...OGGO..',
+  '..OGGGGO.',
+  '.OORRRRO.',
+  'ORWWRRRRO',
+  'ORRRRWRRO',
+  '.ORRRRRO.',
+  '..ORRRO..',
+  '...OOO...',
+];
+
+export const PROP_TANGERINE: readonly string[] = [
+  '....OGG..',
+  '..OOOOOO.',
+  '.OYYLLYYO',
+  'OYYYYYYYYO',
+  'OYYYYyyyyO',
+  '.OyyyyyyO',
+  '..OOOOOO.',
+];
+
+export const PROP_WATER_CUP: readonly string[] = [
+  '.OOOOOOO.',
+  'OWWWWWWWO',
+  'OWBBBBWWO',
+  'OWBWWBWWO',
+  'OWBBBBWWO',
+  '.OWWWWWO.',
+  '..OOOOO..',
+];
+
+export const PROP_FOLATE: readonly string[] = [
+  '..OOOOO..',
+  '.OYYLLYO.',
+  'OYYYYYYYO',
+  'OYYWWYYYO',
+  '.OyyyyyO.',
+  '..OOOOO..',
+];
+
+export const PROP_CAKE: readonly string[] = [
+  '....OO...',
+  '...ORRO..',
+  '.OOOOOOOO',
+  'OWWWWWWWWO',
+  'ORRRRRRRRO',
+  'OYYYYYYYYO',
+  'OyyyyyyyyO',
+  '.OOOOOOOO',
+];
+
+export const PROP_PET_HAND: readonly string[] = [
+  '..OO.OO..',
+  '.OSS.SSO.',
+  'OSSSOSSSO',
+  'OSSSSSSSO',
+  '.OSSSSSO.',
+  '..OOOOO..',
+];

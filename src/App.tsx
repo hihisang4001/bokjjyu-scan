@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Volume2,
   VolumeX,
+  Music,
   Settings,
   Lock,
   Plus,
@@ -15,6 +16,7 @@ import { WeekDrawerModal } from './components/WeekDrawerModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SafetyModal } from './components/SafetyModal';
 import { AllSymptomsModal } from './components/AllSymptomsModal';
+import { TalkModal } from './components/TalkModal';
 import {
   DEFAULT_EDD_ISO,
   calculatePregnancyStatus,
@@ -26,11 +28,20 @@ import {
   getFeaturedSymptoms,
   resolveSymptomForTrimester,
 } from './data/symptoms';
+import {
+  MILESTONE_SPEECHES,
+  PEEKABOO_SPEECHES,
+  PET_SPEECHES,
+  SNACKS_LIST,
+  generateBokjjyuReply,
+} from './data/interactions';
 import { scannerSound } from './utils/sound';
+import type { ActiveInteraction, SnackId } from './types';
 
 const LS_EDD_KEY = 'bokjjyu_edd_iso_v1';
 const LS_SOUND_KEY = 'bokjjyu_sound_enabled_v1';
 const LS_LAST_WEEK_KEY = 'bokjjyu_last_seen_week_v1';
+const LS_HEARTS_KEY = 'bokjjyu_bond_hearts_v1';
 
 export const App: React.FC = () => {
   const [eddIso, setEddIso] = useState<string>(() => {
@@ -50,16 +61,33 @@ export const App: React.FC = () => {
     }
   });
 
+  const [bgmEnabled, setBgmEnabled] = useState<boolean>(false);
+
+  const [bondHearts, setBondHearts] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem(LS_HEARTS_KEY)) || 0;
+    } catch {
+      return 0;
+    }
+  });
+
   const status = useMemo(() => calculatePregnancyStatus(eddIso), [eddIso]);
 
   const [viewingWeek, setViewingWeek] = useState<number>(status.unlockedMaxWeek);
   const [activeSymptomId, setActiveSymptomId] = useState<string | null>(null);
   const [sceneKey, setSceneKey] = useState<number>(0);
 
+  // 엄마 ↔ 복쮸 쌍방향 교감 상태
+  const [interaction, setInteraction] = useState<ActiveInteraction | null>(null);
+  const [interactionTag, setInteractionTag] = useState<string | null>(null);
+  const [snackTrayOpen, setSnackTrayOpen] = useState<boolean>(false);
+  const interactionTimerRef = useRef<number | null>(null);
+
   const [weekDrawerOpen, setWeekDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [safetyOpen, setSafetyOpen] = useState(false);
   const [allSymptomsOpen, setAllSymptomsOpen] = useState(false);
+  const [talkOpen, setTalkOpen] = useState(false);
 
   // 아빠용 숨은 미리보기 모드 (타이틀 5회 연속 탭)
   const [dadPreview, setDadPreview] = useState(false);
@@ -68,7 +96,6 @@ export const App: React.FC = () => {
   const logoTapCount = useRef(0);
   const logoTapTimer = useRef<number | null>(null);
 
-  // 매주 새 주수 진입 축하 배너
   const [unlockBannerWeek, setUnlockBannerWeek] = useState<number | null>(null);
 
   useEffect(() => {
@@ -79,6 +106,14 @@ export const App: React.FC = () => {
       // ignore storage errors
     }
   }, [soundEnabled]);
+
+  useEffect(() => {
+    return () => {
+      scannerSound.setBgmEnabled(false);
+      if (interactionTimerRef.current) window.clearTimeout(interactionTimerRef.current);
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     setViewingWeek((prev) => {
@@ -109,6 +144,49 @@ export const App: React.FC = () => {
       setToastMsg(null);
       toastTimerRef.current = null;
     }, 2600);
+  };
+
+  const clearInteraction = () => {
+    if (interactionTimerRef.current) {
+      window.clearTimeout(interactionTimerRef.current);
+      interactionTimerRef.current = null;
+    }
+    setInteraction(null);
+    setInteractionTag(null);
+  };
+
+  const addBondHeart = (overrideSpeech?: string): string | null => {
+    const next = bondHearts + 1;
+    setBondHearts(next);
+    try {
+      localStorage.setItem(LS_HEARTS_KEY, String(next));
+    } catch {
+      // ignore
+    }
+    if (next % 10 === 0) {
+      scannerSound.play('milestone');
+      showToast(`❤️ 교감 하트 ${next}개 달성! 복쮸가 너무 행복해해요!`);
+      const idx = Math.floor(next / 10 - 1) % MILESTONE_SPEECHES.length;
+      return MILESTONE_SPEECHES[idx];
+    }
+    return overrideSpeech ?? null;
+  };
+
+  const startInteraction = (
+    nextInter: ActiveInteraction,
+    tag: string,
+    durationMs: number
+  ) => {
+    if (interactionTimerRef.current) {
+      window.clearTimeout(interactionTimerRef.current);
+    }
+    setInteraction(nextInter);
+    setInteractionTag(tag);
+    interactionTimerRef.current = window.setTimeout(() => {
+      setInteraction(null);
+      setInteractionTag(null);
+      interactionTimerRef.current = null;
+    }, durationMs);
   };
 
   const weekData = useMemo(() => getWeekData(viewingWeek), [viewingWeek]);
@@ -142,6 +220,7 @@ export const App: React.FC = () => {
     const nextStatus = calculatePregnancyStatus(newEdd);
     setViewingWeek(nextStatus.unlockedMaxWeek);
     setActiveSymptomId(null);
+    clearInteraction();
     setSceneKey((k) => k + 1);
     scannerSound.play('scan');
     showToast(`기준 주수가 ${nextStatus.weeks}주 ${nextStatus.days}일차로 설정됐어요!`);
@@ -156,6 +235,17 @@ export const App: React.FC = () => {
       showToast('🔊 8비트 효과음이 켜졌어요');
     } else {
       showToast('🔇 8비트 효과음이 꺼졌어요');
+    }
+  };
+
+  const handleToggleBgm = () => {
+    const next = !bgmEnabled;
+    setBgmEnabled(next);
+    scannerSound.setBgmEnabled(next);
+    if (next) {
+      showToast('🎵 따뜻한 오르골 BGM이 켜졌어요');
+    } else {
+      showToast('🎵 오르골 BGM이 꺼졌어요');
     }
   };
 
@@ -183,6 +273,8 @@ export const App: React.FC = () => {
   };
 
   const handleSelectSymptom = (id: string) => {
+    clearInteraction();
+    setSnackTrayOpen(false);
     if (activeSymptomId === id) {
       setActiveSymptomId(null);
       setSceneKey((k) => k + 1);
@@ -196,6 +288,7 @@ export const App: React.FC = () => {
   };
 
   const handleSelectWeek = (week: number) => {
+    clearInteraction();
     setViewingWeek(week);
     setActiveSymptomId(null);
     setSceneKey((k) => k + 1);
@@ -204,6 +297,84 @@ export const App: React.FC = () => {
 
   const handleTapBokjjyu = () => {
     scannerSound.play('heartbeat');
+  };
+
+  // ===== 엄마 ↔ 복쮸 4대 쌍방향 교감 핸들러 =====
+  const handlePetBokjjyu = () => {
+    setSnackTrayOpen(false);
+    scannerSound.play('pet');
+    const baseSpeech = PET_SPEECHES[Math.floor(Math.random() * PET_SPEECHES.length)];
+    const finalSpeech = addBondHeart(baseSpeech) ?? baseSpeech;
+    startInteraction(
+      {
+        kind: 'pet',
+        startedAt: performance.now(),
+        speech: finalSpeech,
+        mood: 'happy',
+      },
+      '✋ 쓰담쓰담 ♥',
+      3200
+    );
+  };
+
+  const handleGiveSnack = (snackId: SnackId) => {
+    const snack = SNACKS_LIST.find((s) => s.id === snackId) ?? SNACKS_LIST[0];
+    setSnackTrayOpen(false);
+    scannerSound.play('click');
+    // 복쮸가 달려가 도착할 즈음(1.1초 뒤) 냠냠 효과음 재생!
+    window.setTimeout(() => {
+      scannerSound.play('munch');
+    }, 1050);
+
+    const baseSpeech =
+      snack.speeches[Math.floor(Math.random() * snack.speeches.length)];
+    const finalSpeech = addBondHeart(baseSpeech) ?? baseSpeech;
+    startInteraction(
+      {
+        kind: 'snack',
+        snackId,
+        startedAt: performance.now(),
+        speech: finalSpeech,
+        mood: 'happy',
+      },
+      snack.annotation,
+      3900
+    );
+  };
+
+  const handlePeekaboo = () => {
+    setSnackTrayOpen(false);
+    scannerSound.play('peekaboo');
+    const baseSpeech =
+      PEEKABOO_SPEECHES[Math.floor(Math.random() * PEEKABOO_SPEECHES.length)];
+    const finalSpeech = addBondHeart(baseSpeech) ?? baseSpeech;
+    startInteraction(
+      {
+        kind: 'peekaboo',
+        startedAt: performance.now(),
+        speech: finalSpeech,
+        mood: 'happy',
+      },
+      '🙈 까꿍 놀이!',
+      3400
+    );
+  };
+
+  const handleSendTalk = (message: string) => {
+    setSnackTrayOpen(false);
+    const reply = generateBokjjyuReply(message);
+    scannerSound.play(reply.mood === 'pout' ? 'warmth' : 'sparkle');
+    const finalSpeech = addBondHeart(reply.speech) ?? reply.speech;
+    startInteraction(
+      {
+        kind: 'talk',
+        startedAt: performance.now(),
+        speech: finalSpeech,
+        mood: reply.mood,
+      },
+      reply.annotation,
+      5000
+    );
   };
 
   return (
@@ -229,6 +400,15 @@ export const App: React.FC = () => {
           </button>
 
           <div className="header-controls">
+            <button
+              type="button"
+              className={`pixel-icon-btn ${bgmEnabled ? 'active-mint' : ''}`}
+              onClick={handleToggleBgm}
+              aria-label={bgmEnabled ? '오르골 BGM 끄기' : '오르골 BGM 켜기'}
+              title={bgmEnabled ? '오르골 BGM ON' : '오르골 BGM OFF'}
+            >
+              <Music size={15} />
+            </button>
             <button
               type="button"
               className={`pixel-icon-btn ${soundEnabled ? 'active' : ''}`}
@@ -319,11 +499,87 @@ export const App: React.FC = () => {
           weekData={weekData}
           displayBadge={displayBadge}
           scene={activeSymptom?.scene ?? 'idle'}
-          annotation={activeSymptom?.annotation ?? weekData.idleAnnotation}
+          annotation={
+            interactionTag ?? activeSymptom?.annotation ?? weekData.idleAnnotation
+          }
           speech={activeSymptom?.speech ?? weekData.idleSpeech}
           sceneKey={sceneKey}
+          interaction={interaction}
+          bgmPlaying={bgmEnabled}
           onTapBokjjyu={handleTapBokjjyu}
+          onRubPet={handlePetBokjjyu}
         />
+
+        {/* 엄마 ↔ 복쮸 교감 도크 ('복쮸랑 놀기') */}
+        <section className="bond-dock-section" aria-label="복쮸와 교감하기">
+          <div className="pad-header-row">
+            <span className="pad-title">♥ 복쮸랑 놀기 (화면 문지르기도 OK!)</span>
+            <span className="bond-heart-pill" title="엄마와 복쮸의 교감 하트">
+              ❤️ × {bondHearts}
+            </span>
+          </div>
+
+          <div className="bond-dock-grid">
+            <button
+              type="button"
+              className={`bond-btn ${interaction?.kind === 'pet' ? 'active' : ''}`}
+              onClick={handlePetBokjjyu}
+            >
+              <span>✋</span>
+              <strong>쓰다듬기</strong>
+            </button>
+            <button
+              type="button"
+              className={`bond-btn ${
+                snackTrayOpen || interaction?.kind === 'snack' ? 'active' : ''
+              }`}
+              onClick={() => {
+                scannerSound.play('click');
+                setSnackTrayOpen((v) => !v);
+              }}
+            >
+              <span>🍓</span>
+              <strong>간식 주기</strong>
+            </button>
+            <button
+              type="button"
+              className={`bond-btn ${interaction?.kind === 'talk' ? 'active' : ''}`}
+              onClick={() => {
+                scannerSound.play('click');
+                setSnackTrayOpen(false);
+                setTalkOpen(true);
+              }}
+            >
+              <span>💬</span>
+              <strong>말 걸기</strong>
+            </button>
+            <button
+              type="button"
+              className={`bond-btn ${interaction?.kind === 'peekaboo' ? 'active' : ''}`}
+              onClick={handlePeekaboo}
+            >
+              <span>🙈</span>
+              <strong>까꿍 놀이</strong>
+            </button>
+          </div>
+
+          {/* 6종 도트 간식 트레이 (간식 주기 클릭 시 스르륵 열림) */}
+          {snackTrayOpen && (
+            <div className="snack-tray" role="group" aria-label="복쮸에게 줄 간식 선택">
+              {SNACKS_LIST.map((snack) => (
+                <button
+                  key={snack.id}
+                  type="button"
+                  className="snack-chip"
+                  onClick={() => handleGiveSnack(snack.id)}
+                >
+                  <span>{snack.emoji}</span>
+                  <span>{snack.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* 하단 도트 게임 액션 패드 ('오늘의 신호') */}
         <section className="action-pad-section" aria-label="오늘 엄마 몸의 신호 선택">
@@ -371,6 +627,7 @@ export const App: React.FC = () => {
           weekData={weekData}
           activeSymptom={activeSymptom}
           onResetSymptom={() => {
+            clearInteraction();
             setActiveSymptomId(null);
             setSceneKey((k) => k + 1);
             scannerSound.play('click');
@@ -387,7 +644,13 @@ export const App: React.FC = () => {
         </footer>
       </main>
 
-      {/* 모달 4종 */}
+      {/* 모달 5종 */}
+      <TalkModal
+        open={talkOpen}
+        onSendTalk={handleSendTalk}
+        onClose={() => setTalkOpen(false)}
+      />
+
       <WeekDrawerModal
         open={weekDrawerOpen}
         status={status}

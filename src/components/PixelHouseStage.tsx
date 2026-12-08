@@ -1,19 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { DoodleScene, WeekData } from '../types';
+import type { ActiveInteraction, DoodleScene, SnackId, WeekData } from '../types';
 import { TOUCH_SPEECHES_BY_STAGE } from '../data/weeks';
 import { PIXEL_H, PIXEL_W, drawPixelRoom } from '../pixel/rooms';
 import {
+  BabyMood,
   BabyPose,
   drawHiResBaby,
   getIntegerGrowthMetrics,
   getMoodForScene,
 } from '../pixel/babyHiRes';
 import { BabyPortraitCanvas } from './BabyPortraitCanvas';
+import { scannerSound } from '../utils/sound';
 import {
   BASE_PALETTE,
   PROP_BOX,
+  PROP_CAKE,
   PROP_CLOCK,
   PROP_DONUT,
+  PROP_FOLATE,
   PROP_HAMMER_HIT,
   PROP_HAMMER_UP,
   PROP_HEART,
@@ -23,11 +27,15 @@ import {
   PROP_NOTE,
   PROP_NO_SIGN,
   PROP_OILCAN,
+  PROP_PET_HAND,
   PROP_QUESTION,
   PROP_SIREN,
   PROP_STAR,
+  PROP_STRAWBERRY,
   PROP_SUITCASE,
+  PROP_TANGERINE,
   PROP_THERMOMETER,
+  PROP_WATER_CUP,
   PROP_WRENCH,
   drawSprite,
 } from '../pixel/sprites';
@@ -39,7 +47,10 @@ interface PixelHouseStageProps {
   annotation: string;
   speech: string;
   sceneKey: number;
+  interaction: ActiveInteraction | null;
+  bgmPlaying: boolean;
   onTapBokjjyu: () => void;
+  onRubPet: () => void;
 }
 
 interface PixelHeartPop {
@@ -48,7 +59,25 @@ interface PixelHeartPop {
   bornAt: number;
 }
 
-// 100% 정수 픽셀 원 테두리 (안티앨리어싱 블러 제로!)
+function getSnackSprite(snackId?: SnackId): readonly string[] {
+  switch (snackId) {
+    case 'strawberry':
+      return PROP_STRAWBERRY;
+    case 'tangerine':
+      return PROP_TANGERINE;
+    case 'milk':
+      return PROP_MILK_BOTTLE;
+    case 'water':
+      return PROP_WATER_CUP;
+    case 'folate':
+      return PROP_FOLATE;
+    case 'cake':
+      return PROP_CAKE;
+    default:
+      return PROP_STRAWBERRY;
+  }
+}
+
 function drawPixelCircle(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -66,7 +95,6 @@ function drawPixelCircle(
   }
 }
 
-// 100% 정수 픽셀 사각 링 (strokeRect 블러 대체!)
 function drawPixelRectOutline(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -94,12 +122,25 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
   annotation,
   speech,
   sceneKey,
+  interaction,
+  bgmPlaying,
   onTapBokjjyu,
+  onRubPet,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [touchSpeech, setTouchSpeech] = useState<string | null>(null);
   const [tapHappyFlag, setTapHappyFlag] = useState(false);
   const happyTimerRef = useRef<number | null>(null);
+  const firstRenderRef = useRef(true);
+
+  // 손가락 문지르기 쓰다듬기 트래커
+  const rubRef = useRef({
+    down: false,
+    dist: 0,
+    lastX: 0,
+    lastY: 0,
+    triggered: false,
+  });
 
   const animStateRef = useRef({
     x: 64,
@@ -120,11 +161,38 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
     animStateRef.current.happyUntil = 0;
   }, [sceneKey]);
 
+  // 새 상호작용이 시작되면 터치 대사를 초기화하고 축하 하트 생성
+  useEffect(() => {
+    if (!interaction) return;
+    setTouchSpeech(null);
+    const now = performance.now();
+    if (interaction.kind === 'pet' || interaction.kind === 'talk') {
+      animStateRef.current.hearts.push(
+        { x: 74, y: 48, bornAt: now },
+        { x: 90, y: 44, bornAt: now + 120 }
+      );
+    }
+  }, [interaction]);
+
   useEffect(() => {
     return () => {
       if (happyTimerRef.current) window.clearTimeout(happyTimerRef.current);
     };
   }, []);
+
+  const activeSpeech = interaction?.speech ?? touchSpeech ?? speech;
+
+  // 대사가 바뀔 때마다 동물의숲식 귀여운 타닥타닥 말소리 재생!
+  useEffect(() => {
+    if (firstRenderRef.current) {
+      firstRenderRef.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      scannerSound.playTalkBlips(activeSpeech.length);
+    }, 110);
+    return () => window.clearTimeout(timer);
+  }, [activeSpeech]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -143,14 +211,18 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, PIXEL_W, PIXEL_H);
 
-      const isNight = scene === 'nightGym';
-      // 4단계 수영장에서도 증상을 누르면 모든 증상 연출이 정상 재생되도록 분리!
-      const isSwimPose = (weekData.stage === 4 && scene === 'idle') || scene === 'bubbles';
+      const hasActiveInteraction = interaction !== null;
+      const interElapsed = interaction ? (now - interaction.startedAt) / 1000 : 0;
+
+      const isNight = scene === 'nightGym' && !hasActiveInteraction;
+      const isSwimPose =
+        !hasActiveInteraction &&
+        ((weekData.stage === 4 && scene === 'idle') || scene === 'bubbles');
 
       // 1) 6단계 진화하는 16비트 픽셀 방
       drawPixelRoom(ctx, weekData.stage, t, isNight);
 
-      // 왼쪽 벽 성장 눈금표 (x=5..10, 1단계 기둥 x=0..3과 완전 분리!)
+      // 왼쪽 벽 성장 눈금표
       const growthRatio = Math.max(0.08, Math.min(1, (weekData.week - 4) / 36));
       ctx.fillStyle = '#361F17';
       ctx.fillRect(5, 22, 6, 36);
@@ -164,7 +236,14 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         ctx.fillRect(6, gy, 2, 1);
       }
 
-      // 4단계 수영장에서 증상 버튼을 눌렀을 때: 아기가 안전하게 올라서서 연기할 목재 부유 데크!
+      // BGM 켜져 있을 때 방 상단에 잔잔히 떠다니는 도트 음표!
+      if (bgmPlaying) {
+        const ny = Math.round(Math.sin(t * 2.4) * 3);
+        drawSprite(ctx, PROP_NOTE, 16, 13 + ny, BASE_PALETTE);
+        drawSprite(ctx, PROP_NOTE, 138, 16 - ny, BASE_PALETTE);
+      }
+
+      // 4단계 수영장에서 증상 또는 교감 놀이 중일 때 목재 부유 데크!
       if (weekData.stage === 4 && !isSwimPose) {
         ctx.fillStyle = '#361F17';
         ctx.fillRect(22, 81, 116, 13);
@@ -176,8 +255,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         ctx.fillRect(25, 83, 110, 1);
       }
 
-      // 비4단계에서 '뽀글 태동' 클릭 시 미니 튜브 수영장
-      if (scene === 'bubbles' && weekData.stage !== 4) {
+      if (scene === 'bubbles' && weekData.stage !== 4 && !hasActiveInteraction) {
         ctx.fillStyle = '#52B8B0';
         ctx.fillRect(26, 76, 108, 22);
         ctx.fillStyle = '#7CE6DA';
@@ -189,38 +267,143 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         }
       }
 
-      // 2) 아기 위치·포즈·감정 계산
       const isTapHappy = now < st.happyUntil;
-      const mood = getMoodForScene(scene, isTapHappy);
       const blink = t % 3.4 > 3.22;
       const growth = getIntegerGrowthMetrics(weekData.stage);
-
-      let bx = 64;
       const footY = isSwimPose ? 91 : 88;
-      const hopY = isTapHappy ? -Math.round(Math.abs(Math.sin(t * 12)) * 6) : 0;
       const by = footY - (35 + growth.torsoExtraH + growth.legExtraH);
-      const activeBy = by + hopY;
-      let flipX = false;
 
-      // ===== [A] 튜브 수영 포즈 (4단계 기본 Idle 또는 뽀글 태동) =====
-      if (isSwimPose) {
-        bx = 64 + Math.round(Math.sin(t * 1.4) * 14);
-        const swimFootY = footY + Math.round(Math.sin(t * 3.2) * 2) + (isTapHappy ? hopY : 0);
-        flipX = Math.cos(t * 1.4) < 0;
+      // ===== [교감 모드 우선 연출: 쓰다듬기 / 간식 먹방 / 까꿍 / 태담] =====
+      if (interaction) {
+        const iMood: BabyMood =
+          interaction.mood ?? (interaction.kind === 'pet' ? 'happy' : 'happy');
 
-        drawHiResBaby(
-          ctx,
-          bx,
-          swimFootY,
-          weekData.stage,
-          scene,
-          'swim',
-          mood,
-          blink,
-          flipX
-        );
+        if (interaction.kind === 'peekaboo') {
+          // 🙈 까꿍 놀이 (0~1.05초: 이불 뒤 쏙 숨기 -> 1.05초~: 폴짝 튀어나오기!)
+          const hiding = interElapsed < 1.05;
+          const bx = 64;
+          const popHop = hiding
+            ? 14
+            : -Math.round(Math.abs(Math.sin((interElapsed - 1.05) * 9)) * 7);
 
-        // 올라오는 도트 물방울 (탭 시 물보라 추가!)
+          // 바닥 그림자
+          ctx.fillStyle = 'rgba(54, 31, 23, 0.24)';
+          ctx.fillRect(bx + 4, footY - 1, 24, 3);
+
+          // 복쮸 그리기 (숨을 땐 아래로 쏙, 나올 땐 만세 점프!)
+          drawHiResBaby(
+            ctx,
+            bx,
+            footY + popHop,
+            weekData.stage,
+            'idle',
+            hiding ? 'seated' : 'happy',
+            hiding ? 'normal' : 'happy',
+            blink,
+            false
+          );
+
+          // 앞쪽 귀여운 파스텔 줄무늬 까꿍 이불/상자!
+          if (hiding) {
+            const wiggle = Math.round(Math.sin(t * 14) * 1);
+            ctx.fillStyle = '#361F17';
+            ctx.fillRect(54 + wiggle, 58, 52, 30);
+            ctx.fillStyle = '#FF9E8A';
+            ctx.fillRect(55 + wiggle, 59, 50, 28);
+            ctx.fillStyle = '#FFF5D6';
+            ctx.fillRect(55 + wiggle, 65, 50, 5);
+            ctx.fillRect(55 + wiggle, 76, 50, 5);
+            drawSprite(ctx, PROP_QUESTION, 76, 44, BASE_PALETTE);
+          } else {
+            // 짠! 이불이 바닥으로 내려가고 별·하트 폭죽!
+            ctx.fillStyle = '#361F17';
+            ctx.fillRect(54, 80, 52, 9);
+            ctx.fillStyle = '#FF9E8A';
+            ctx.fillRect(55, 81, 50, 7);
+            drawSprite(ctx, PROP_STAR, 44, 42, BASE_PALETTE);
+            drawSprite(ctx, PROP_STAR, 108, 42, BASE_PALETTE);
+            drawSprite(ctx, PROP_HEART, 76, 26, BASE_PALETTE);
+          }
+        } else if (interaction.kind === 'snack') {
+          // 🍓 간식 주기 (0~0.45s: 떨어짐 -> 0.45~1.25s: 달려감 -> 1.25~2.3s: 냠냠 -> 2.3s~: 만세!)
+          const snackSprite = getSnackSprite(interaction.snackId);
+          const snackX = 104;
+          let bx = 50;
+          let pose: BabyPose = 'idle';
+          let mood: BabyMood = 'happy';
+          let showSnack = true;
+          let snackY = 78;
+
+          if (interElapsed < 0.45) {
+            const p = interElapsed / 0.45;
+            snackY = Math.round(20 + p * p * 58);
+            pose = 'idle';
+            mood = 'normal';
+          } else if (interElapsed < 1.25) {
+            const p = (interElapsed - 0.45) / 0.8;
+            bx = Math.round(50 + p * 26); // 50 -> 76까지 신나게 달려감!
+            pose = Math.floor(t * 8) % 2 === 0 ? 'walkA' : 'walkB';
+            mood = 'happy';
+          } else if (interElapsed < 2.25) {
+            bx = 76;
+            pose = Math.floor(t * 7) % 2 === 0 ? 'workUp' : 'workHit';
+            mood = 'happy';
+            // 먹는 중 간식이 톡톡 흔들리다 후반에 쏙 사라짐!
+            showSnack = interElapsed < 1.95;
+            snackY = 77 + (Math.floor(t * 10) % 2);
+            // 냠냠 하트/별 부스러기
+            drawSprite(ctx, PROP_STAR, 98, 62 - Math.round(((interElapsed - 1.25) * 14) % 10), BASE_PALETTE);
+          } else {
+            bx = 76;
+            pose = 'happy';
+            mood = 'happy';
+            showSnack = false;
+            drawSprite(ctx, PROP_HEART, bx + 13, by - 14, BASE_PALETTE);
+          }
+
+          ctx.fillStyle = 'rgba(54, 31, 23, 0.24)';
+          ctx.fillRect(bx + 16 - Math.round(growth.shadowW / 2), footY - 1, growth.shadowW, 3);
+
+          drawHiResBaby(ctx, bx, footY, weekData.stage, 'idle', pose, mood, blink, false);
+
+          if (showSnack) {
+            drawSprite(ctx, snackSprite, snackX, snackY, BASE_PALETTE);
+          }
+        } else if (interaction.kind === 'pet') {
+          // ✋ 쓰다듬기: 머리 위 손길이 살랑살랑 + 하트 퐁퐁!
+          const bx = 64;
+          const wiggleY = Math.floor(t * 6) % 2 === 0 ? 0 : -1;
+          ctx.fillStyle = 'rgba(54, 31, 23, 0.24)';
+          ctx.fillRect(bx + 16 - Math.round(growth.shadowW / 2), footY - 1, growth.shadowW, 3);
+
+          drawHiResBaby(ctx, bx, footY + wiggleY, weekData.stage, 'idle', 'happy', 'happy', false, false);
+
+          // 머리 위를 좌우로 부드럽게 쓰다듬는 엄마 손길!
+          const handX = bx + 11 + Math.round(Math.sin(t * 9) * 5);
+          drawSprite(ctx, PROP_PET_HAND, handX, by - 11, BASE_PALETTE);
+          drawSprite(ctx, PROP_HEART, bx - 6, by + 2 - (Math.floor(t * 10) % 10), BASE_PALETTE);
+          drawSprite(ctx, PROP_HEART, bx + 32, by + 4 - (Math.floor(t * 10 + 4) % 10), BASE_PALETTE);
+        } else {
+          // 💬 태담 말 걸기: 복쮸가 정면에서 반갑게 반응!
+          const bx = 64;
+          const hop = interElapsed < 1.2 ? -Math.round(Math.abs(Math.sin(t * 10)) * 4) : 0;
+          const talkPose: BabyPose = iMood === 'happy' ? 'happy' : 'idle';
+          ctx.fillStyle = 'rgba(54, 31, 23, 0.24)';
+          ctx.fillRect(bx + 16 - Math.round(growth.shadowW / 2), footY - 1, growth.shadowW, 3);
+          drawHiResBaby(ctx, bx, footY + hop, weekData.stage, 'idle', talkPose, iMood, blink, false);
+          drawSprite(ctx, PROP_HEART, bx + 32, by + 2 + hop, BASE_PALETTE);
+          drawSprite(ctx, PROP_STAR, bx - 10, by + 4 - hop, BASE_PALETTE);
+        }
+      } else if (isSwimPose) {
+        // ===== [A] 튜브 수영 포즈 =====
+        const mood = getMoodForScene(scene, isTapHappy);
+        const bx = 64 + Math.round(Math.sin(t * 1.4) * 14);
+        const hopY = isTapHappy ? -Math.round(Math.abs(Math.sin(t * 12)) * 6) : 0;
+        const swimFootY = footY + Math.round(Math.sin(t * 3.2) * 2) + hopY;
+        const flipX = Math.cos(t * 1.4) < 0;
+
+        drawHiResBaby(ctx, bx, swimFootY, weekData.stage, scene, 'swim', mood, blink, flipX);
+
         for (let i = 0; i < 6; i++) {
           const prog = (t * 0.75 + i * 0.17) % 1;
           const bubX = bx - 2 + i * 7;
@@ -236,23 +419,12 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           ctx.fillRect(bx + 32, footY - 4, 3, 2);
         }
       } else if (scene === 'sleep') {
-        // ===== [B] 중·후기 '졸음 폭탄' 꿀잠 낮잠 전용 포즈! =====
-        bx = 58;
+        // ===== [B] 중·후기 '졸음 폭탄' 꿀잠 낮잠 =====
+        const bx = 58;
         ctx.fillStyle = 'rgba(54, 31, 23, 0.22)';
         ctx.fillRect(bx + 1, footY - 2, 30, 4);
-        drawHiResBaby(
-          ctx,
-          bx,
-          footY,
-          weekData.stage,
-          scene,
-          'sleep',
-          'sleepy',
-          true,
-          false
-        );
+        drawHiResBaby(ctx, bx, footY, weekData.stage, scene, 'sleep', 'sleepy', true, false);
 
-        // 둥둥 Zzz 도트 + 충전 하트 배터리
         const zOff = Math.floor(t * 4) % 9;
         ctx.fillStyle = '#361F17';
         ctx.fillRect(68, 52 - zOff, 5, 1);
@@ -275,9 +447,14 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           ctx.fillRect(106, 69 - b * 6, 8, 4);
         }
       } else {
-        // ===== [C] 서 있거나 걷거나 작업하는 복쮸 =====
+        // ===== [C] 일반 산책 & 24종 증상 연출 =====
+        const mood = getMoodForScene(scene, isTapHappy);
+        const hopY = isTapHappy ? -Math.round(Math.abs(Math.sin(t * 12)) * 6) : 0;
+        const activeBy = by + hopY;
+        let bx = 64;
+        let flipX = false;
+
         if (scene === 'idle' && !isTapHappy) {
-          // 6단계는 캐리어(x=108)와 안 겹치게 산책 우측 한계를 72로 제한!
           const minX = 38;
           const maxX = weekData.stage === 6 ? 72 : 88;
           if (now > st.pauseUntil) {
@@ -297,19 +474,18 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         } else if (scene === 'hammer') {
           bx = 70;
         } else if (scene === 'battery') {
-          bx = 64; // 오른손이 레버(x=95)에 딱 닿는 위치!
+          bx = 64;
         } else if (scene === 'pipes' || scene === 'oilGate' || scene === 'wallpaper') {
-          bx = 74; // 파이프/문틀/롤러에 바로 밀착!
+          bx = 74;
         } else if (scene === 'bricks') {
           bx = 54 + Math.round(Math.sin(t * 2.0) * 6);
         } else {
           bx = 64;
         }
 
-        // ===== 배경 레이어 소품 (아기 뒤에 그려져 얼굴·무릎을 절대 가리지 않음!) =====
+        // 배경 레이어 소품
         switch (scene) {
           case 'battery': {
-            // 노란 전력선을 아기 뒤쪽 바닥에 먼저 그림 (무릎 겹침 해결!)
             ctx.fillStyle = '#361F17';
             ctx.fillRect(34, 78, 92, 4);
             ctx.fillStyle = '#C98E14';
@@ -319,9 +495,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             ctx.fillRect(sparkX, 79, 6, 2);
             break;
           }
-
           case 'paint': {
-            // 파스텔 무지개 아치를 아기 뒤 벽면에 그림!
             const cols = ['#FF8E9B', '#F7C63E', '#66D1B0'];
             cols.forEach((c, idx) => {
               ctx.fillStyle = c;
@@ -335,17 +509,13 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             });
             break;
           }
-
           case 'breathe': {
-            // 정수 픽셀 호흡 링을 아기 뒤에 배치! (안티앨리어싱 제로!)
             const rad = 20 + Math.round(Math.sin(t * 1.6) * 5);
             drawPixelCircle(ctx, 80, 62, rad, '#66D1B0');
             drawPixelCircle(ctx, 80, 62, rad - 3, '#B3F5DF');
             break;
           }
-
           case 'bloodBoost': {
-            // 뒤쪽 벽면 온수 혈류 파이프 + 쌩쌩 지나가는 하트 펄스!
             ctx.fillStyle = '#361F17';
             ctx.fillRect(28, 38, 104, 6);
             ctx.fillStyle = '#FF7E72';
@@ -356,9 +526,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             ctx.fillRect(32 + ((shift + 46) % 92), 40, 8, 2);
             break;
           }
-
           case 'ramShare': {
-            // 뒤쪽 설계도 보드 + 전송 패킷!
             ctx.fillStyle = '#361F17';
             ctx.fillRect(108, 28, 28, 22);
             ctx.fillStyle = '#4A96BD';
@@ -372,9 +540,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             ctx.fillRect(82 + dOff, 37, 4, 4);
             break;
           }
-
           case 'wallpaper': {
-            // 새 민트 별무늬 벽지가 실제로 칠해지는 스트립!
             const paintH = 14 + Math.round((Math.sin(t * 4) * 0.5 + 0.5) * 26);
             ctx.fillStyle = '#B3F5DF';
             ctx.fillRect(106, 26, 18, paintH);
@@ -383,16 +549,13 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             if (paintH > 22) ctx.fillRect(118, 42, 2, 2);
             break;
           }
-
           default:
             break;
         }
 
-        // 바닥 그림자
         ctx.fillStyle = 'rgba(54, 31, 23, 0.24)';
         ctx.fillRect(bx + 16 - Math.round(growth.shadowW / 2), footY - 1, growth.shadowW, 3);
 
-        // 포즈 결정 (증상별 자연스러운 맞춤 포즈!)
         let pose: BabyPose = 'idle';
         if (isTapHappy) {
           pose = 'happy';
@@ -425,27 +588,13 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           } else {
             pose = 'idle';
           }
-        } else {
-          // inspector, radar, boiler, fan, paint, bloodBoost, elevator, ramShare, boxes, breathe
-          pose = 'idle';
         }
 
-        drawHiResBaby(
-          ctx,
-          bx,
-          footY + hopY,
-          weekData.stage,
-          scene,
-          pose,
-          mood,
-          blink,
-          flipX
-        );
+        drawHiResBaby(ctx, bx, footY + hopY, weekData.stage, scene, pose, mood, blink, flipX);
 
-        // ===== 전경 소품 & 애니메이션 (activeBy 연동 + 손·벽 밀착!) =====
+        // 전경 소품
         switch (scene) {
           case 'battery': {
-            // 왼쪽: 엄마 배터리 (창문·작업대와 덜 겹치게 x=18, y=54)
             const drainPhase = Math.floor(t * 3) % 3;
             ctx.fillStyle = '#361F17';
             ctx.fillRect(18, 54, 18, 28);
@@ -461,7 +610,6 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             ctx.fillRect(25, 44, 4, 2);
             ctx.fillRect(27, 46, 3, 2);
 
-            // 복쮸 오른손에 딱 닿는 조종 레버 (x=93..103)
             const leverTilt = Math.floor(t * 4.5) % 2 === 0 ? -2 : 2;
             ctx.fillStyle = '#361F17';
             ctx.fillRect(92, 73, 12, 14);
@@ -472,7 +620,6 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             ctx.fillStyle = '#FF7E72';
             ctx.fillRect(96 + leverTilt, 64, 4, 3);
 
-            // 오른쪽: 노란 미니 크레인
             ctx.fillStyle = '#361F17';
             ctx.fillRect(130, 26, 12, 62);
             ctx.fillStyle = '#F7C63E';
@@ -504,7 +651,6 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             }
             break;
           }
-
           case 'hammer': {
             const hitting = Math.floor(t * 4.5) % 2 === 1;
             const shakeX = hitting ? 1 : 0;
@@ -515,7 +661,6 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             } else {
               drawSprite(ctx, PROP_HAMMER_UP, bx + 26, activeBy + 9, BASE_PALETTE);
             }
-            // 망치 헤드(x=107)에 정확히 닿는 벽돌 타겟!
             ctx.fillStyle = '#361F17';
             ctx.fillRect(107 + shakeX, 68, 17, 19);
             ctx.fillStyle = '#E68369';
@@ -523,12 +668,10 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             ctx.fillRect(108 + shakeX, 78, 15, 8);
             break;
           }
-
           case 'bricks': {
-            // 손에 딱 연결된 수레 손잡이 + 벽돌 잔뜩 수레!
             const cartX = bx + 30;
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(cartX - 4, 76, 5, 2); // 손잡이 바
+            ctx.fillRect(cartX - 4, 76, 5, 2);
             ctx.fillRect(cartX, 74, 22, 10);
             ctx.fillStyle = '#F7C63E';
             ctx.fillRect(cartX + 1, 75, 20, 7);
@@ -540,7 +683,6 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             ctx.fillRect(cartX + 3, 83, 4, 3);
             ctx.fillRect(cartX + 15, 83, 4, 3);
 
-            // 창문(x=16..48)을 피해 중앙 오른쪽(x=114) 도르래!
             const liftY = 24 + Math.round(Math.sin(t * 2.5) * 6);
             ctx.fillStyle = '#361F17';
             ctx.fillRect(118, 10, 1, liftY - 10);
@@ -549,32 +691,25 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             ctx.fillRect(113, liftY + 1, 11, 5);
             break;
           }
-
           case 'inspector': {
-            // 오른손에 딱 밀착된 NO 팻말 + 꼬불꼬불 냄새 연기 + 레몬
             const shake = Math.floor(t * 6) % 2;
             drawSprite(ctx, PROP_NO_SIGN, bx + 26, activeBy + 14 + shake, BASE_PALETTE);
             drawSprite(ctx, PROP_LEMON, 34, 56 + Math.round(Math.sin(t * 3) * 2), BASE_PALETTE);
-
             const cloudX = 116 + Math.round(Math.sin(t * 4) * 3);
             ctx.fillStyle = '#77BF7C';
             ctx.fillRect(cloudX, 50, 12, 5);
             ctx.fillRect(cloudX + 2, 47, 8, 3);
-            // 꼬불꼬불 냄새 연기선
             const wv = Math.floor(t * 6) % 2;
             ctx.fillStyle = '#5CA161';
             ctx.fillRect(cloudX + 3 + wv, 43, 1, 3);
             ctx.fillRect(cloudX + 8 - wv, 42, 1, 4);
             break;
           }
-
           case 'radar': {
-            // 점프(activeBy) 연동 안테나 + 100% 정수 픽셀 레이더 파동!
             ctx.fillStyle = '#361F17';
             ctx.fillRect(bx + 15, activeBy - 10, 2, 6);
             ctx.fillStyle = '#FF7E72';
             ctx.fillRect(bx + 14, activeBy - 12, 4, 2);
-
             const ring = 4 + (Math.floor(t * 16) % 18);
             drawPixelRectOutline(
               ctx,
@@ -586,36 +721,28 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             );
             break;
           }
-
           case 'milkCafe': {
-            // 모자 높이를 넉넉히 피한 상단 하트 + 젖병 + 작은 MILK 간판!
             const bob = Math.round(Math.sin(t * 3.2) * 2);
             drawSprite(ctx, PROP_MILK_BOTTLE, bx + 35, activeBy + 6 + bob, BASE_PALETTE);
             drawSprite(ctx, PROP_STAR, bx - 14, activeBy + 8 - bob, BASE_PALETTE);
             drawSprite(ctx, PROP_HEART, bx + 13, activeBy - 16 + bob, BASE_PALETTE);
             break;
           }
-
           case 'pipes': {
-            // 손에 든 스패너 + 파이프 + 물방울 + 파란 양동이!
             const hitting = Math.floor(t * 4.5) % 2 === 1;
             drawSprite(ctx, PROP_WRENCH, bx + 27, activeBy + (hitting ? 16 : 10), BASE_PALETTE);
-
             ctx.fillStyle = '#361F17';
             ctx.fillRect(112, 48, 22, 6);
             ctx.fillRect(112, 48, 6, 12);
             ctx.fillStyle = '#66D1B0';
             ctx.fillRect(113, 49, 20, 4);
             ctx.fillRect(113, 49, 4, 10);
-
-            // 파란 물 양동이
             ctx.fillStyle = '#361F17';
             ctx.fillRect(108, 76, 14, 11);
             ctx.fillStyle = '#7AC7E8';
             ctx.fillRect(109, 77, 12, 9);
             ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(110, 78, 10, 2);
-
             const dropY = 61 + (Math.floor(t * 20) % 14);
             ctx.fillStyle = '#4A96BD';
             ctx.fillRect(114, dropY, 3, 4);
@@ -623,12 +750,9 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             ctx.fillRect(115, dropY + 1, 1, 1);
             break;
           }
-
           case 'boiler': {
-            // 따뜻한 빨간 도트 난로(보일러 본체) + 온도계 + 모락모락 김!
             drawSprite(ctx, PROP_HEATER, 30, 78, BASE_PALETTE);
             drawSprite(ctx, PROP_THERMOMETER, 112, 58, BASE_PALETTE);
-            // 난로 불빛 반짝
             if (Math.floor(t * 6) % 2 === 0) {
               ctx.fillStyle = '#FFF5B3';
               ctx.fillRect(34, 81, 4, 2);
@@ -640,12 +764,10 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             ctx.fillRect(106, 62 - steam, 2, 2);
             break;
           }
-
           case 'fan': {
-            // 진짜 슬로우 모션 바람개비 + 흐르는 픽셀 바람선!
             const fx = 114;
             const fy = 62;
-            const phase = Math.floor(t * 1.5) % 2; // 슬로우모션!
+            const phase = Math.floor(t * 1.5) % 2;
             ctx.fillStyle = '#361F17';
             ctx.fillRect(fx, fy, 2, 25);
             if (phase === 0) {
@@ -661,16 +783,13 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
               ctx.fillRect(fx + 3, fy - 5, 4, 4);
               ctx.fillRect(fx - 5, fy + 3, 4, 4);
             }
-            // 느긋한 바람선
             const wind = Math.floor(t * 10) % 16;
             ctx.fillStyle = '#FFF8EA';
             ctx.fillRect(104 - wind, 58, 6, 1);
             ctx.fillRect(100 - wind, 66, 5, 1);
             break;
           }
-
           case 'paint': {
-            // 바닥에 엎질러진 물감통 + 파스텔 물감 웅덩이 + 위로 하트!
             ctx.fillStyle = '#361F17';
             ctx.fillRect(106, 79, 10, 8);
             ctx.fillStyle = '#7AC7E8';
@@ -681,34 +800,26 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             drawSprite(ctx, PROP_HEART, 118, 48 - Math.round(Math.sin(t * 3) * 2), BASE_PALETTE);
             break;
           }
-
           case 'expandWall': {
-            // 양옆에 밀려나는 나무 가벽 + 화살표 + 땀방울!
             const push = Math.round((Math.sin(t * 4) * 0.5 + 0.5) * 4);
-            // 좌측 가벽
             ctx.fillStyle = '#361F17';
             ctx.fillRect(50 - push, 52, 7, 36);
             ctx.fillStyle = '#C88E58';
             ctx.fillRect(51 - push, 53, 5, 34);
-            // 우측 가벽
             ctx.fillStyle = '#361F17';
             ctx.fillRect(103 + push, 52, 7, 36);
             ctx.fillStyle = '#C88E58';
             ctx.fillRect(104 + push, 53, 5, 34);
-            // 확장 화살표
             ctx.fillStyle = '#F7C63E';
             ctx.fillRect(40 - push, 68, 8, 2);
             ctx.fillRect(112 + push, 68, 8, 2);
-            // 땀방울
             if (Math.floor(t * 4) % 2 === 0) {
               ctx.fillStyle = '#7AC7E8';
               ctx.fillRect(bx + 27, activeBy + 8, 2, 3);
             }
             break;
           }
-
           case 'feast': {
-            // 아기 앞 미니 식탁 위 도넛 + 우유잔!
             ctx.fillStyle = '#361F17';
             ctx.fillRect(100, 74, 24, 14);
             ctx.fillStyle = '#C88E58';
@@ -720,9 +831,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             drawSprite(ctx, PROP_STAR, 38, 52 + Math.round(Math.sin(t * 3.5) * 2), BASE_PALETTE);
             break;
           }
-
           case 'bloodBoost': {
-            // 미니 가습기 + 모락모락 김!
             ctx.fillStyle = '#361F17';
             ctx.fillRect(106, 74, 14, 13);
             ctx.fillStyle = '#FFF8EA';
@@ -735,9 +844,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             ctx.fillRect(114, 66 - mist, 2, 2);
             break;
           }
-
           case 'elevator': {
-            // 옆에서 위아래로 오르내리는 하트 혈액 엘리베이터 + 머리 위 회전 어지럼 별!
             ctx.fillStyle = '#361F17';
             ctx.fillRect(108, 34, 18, 52);
             ctx.fillStyle = '#E8D9BE';
@@ -749,22 +856,17 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             ctx.fillRect(112, elevY + 1, 10, 10);
             ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(115, elevY + 4, 4, 4);
-
             const sx = Math.round(Math.cos(t * 5) * 10);
             drawSprite(ctx, PROP_STAR, bx + 13 + sx, activeBy - 10, BASE_PALETTE);
             break;
           }
-
           case 'ramShare': {
-            // 깜빡이는 도트 물음표(?)!
             if (Math.floor(t * 3) % 2 === 0) {
               drawSprite(ctx, PROP_QUESTION, bx + 13, activeBy - 14, BASE_PALETTE);
             }
             break;
           }
-
           case 'wallpaper': {
-            // 손과 연결된 페인트 롤러!
             const ry = 40 + Math.round((Math.sin(t * 4.5) * 0.5 + 0.5) * 16);
             ctx.fillStyle = '#361F17';
             ctx.fillRect(107, ry, 16, 6);
@@ -775,9 +877,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             drawSprite(ctx, PROP_STAR, 101, ry - 4, BASE_PALETTE);
             break;
           }
-
           case 'kick': {
-            // 발차기에 흔들리는 푹신 쿠션 타겟 + 코믹 별!
             const kicking = Math.floor(t * 4) % 2 === 0;
             const knock = kicking ? 2 : 0;
             ctx.fillStyle = '#361F17';
@@ -792,9 +892,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             }
             break;
           }
-
           case 'boxes': {
-            // 천장 가까이까지 4단 적재된 이삿짐 박스! (6단계 캐리어와 안 겹치게 x=94 배치)
             const stackX = weekData.stage === 6 ? 92 : 104;
             const wiggle = Math.floor(t * 3) % 2;
             drawSprite(ctx, PROP_BOX, stackX, 78, BASE_PALETTE);
@@ -804,37 +902,28 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             drawSprite(ctx, PROP_BOX, 34, 78, BASE_PALETTE);
             break;
           }
-
           case 'breathe': {
-            // 아기 입 앞 후~ 하~ 파스텔 입김 픽셀!
             const puff = Math.floor(t * 5) % 8;
             ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(bx + 26 + puff, activeBy + 15, 3, 2);
             ctx.fillRect(bx + 30 + puff, activeBy + 13, 2, 2);
             break;
           }
-
           case 'oilGate': {
-            // 손에 든 노란 기름통 + 바로 앞 삐걱 문틀 경첩!
             const hitting = Math.floor(t * 4.5) % 2 === 1;
             drawSprite(ctx, PROP_OILCAN, bx + 26, activeBy + (hitting ? 17 : 14), BASE_PALETTE);
-
-            // 5단계에서도 출구 문틀이 보이도록 경첩 프레임 표시
             ctx.fillStyle = '#361F17';
             ctx.fillRect(112, 46, 8, 40);
             ctx.fillStyle = '#C88E58';
             ctx.fillRect(113, 47, 6, 38);
             ctx.fillStyle = '#F7C63E';
-            ctx.fillRect(111, 66, 4, 5); // 경첩
-
+            ctx.fillRect(111, 66, 4, 5);
             const drop = Math.floor(t * 12) % 10;
             ctx.fillStyle = '#F7C63E';
             ctx.fillRect(109, 64 + drop, 2, 3);
             break;
           }
-
           case 'massage': {
-            // 호출 콘솔 위 깜빡이는 코랄 사이렌!
             ctx.fillStyle = '#361F17';
             ctx.fillRect(106, 68, 14, 19);
             ctx.fillStyle = '#847B72';
@@ -846,17 +935,13 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             }
             break;
           }
-
           case 'nightGym': {
-            // 진짜 도트 음표(♪)!
             const noteY = Math.round(Math.sin(t * 4) * 3);
             drawSprite(ctx, PROP_NOTE, 34, 42 + noteY, BASE_PALETTE);
             drawSprite(ctx, PROP_NOTE, 116, 44 - noteY, BASE_PALETTE);
             break;
           }
-
           case 'rehearsal': {
-            // 6단계는 배경 캐리어 재사용(중복 제거!), 1~5단계만 캐리어 추가 + 스톱워치 & 출발 신호등!
             if (weekData.stage !== 6) {
               drawSprite(ctx, PROP_SUITCASE, 104, 76, BASE_PALETTE);
             }
@@ -872,9 +957,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             ctx.fillRect(110, 56, 4, 4);
             break;
           }
-
           case 'seated': {
-            // 후기 '화장실 자주': 아래로 착석 완료 화살표 ↓!
             const dy = Math.round(Math.sin(t * 4) * 2);
             ctx.fillStyle = '#F7C63E';
             ctx.fillRect(bx + 15, activeBy - 16 + dy, 2, 7);
@@ -883,13 +966,12 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             drawSprite(ctx, PROP_HEART, bx + 34, activeBy + 8, BASE_PALETTE);
             break;
           }
-
           default:
             break;
         }
       }
 
-      // 4) 탭 시 떠오르는 도트 하트들
+      // 4) 탭 / 쓰다듬기 시 떠오르는 도트 하트들
       st.hearts = st.hearts.filter((h) => now - h.bornAt < 950);
       st.hearts.forEach((h) => {
         const age = (now - h.bornAt) / 950;
@@ -899,7 +981,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
 
     rafId = window.requestAnimationFrame(render);
     return () => window.cancelAnimationFrame(rafId);
-  }, [weekData.week, weekData.stage, scene]);
+  }, [weekData.week, weekData.stage, scene, interaction, bgmPlaying]);
 
   const triggerTapCheer = (px: number, py: number) => {
     const now = performance.now();
@@ -918,15 +1000,53 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
     onTapBokjjyu();
   };
 
-  const handleStageTap = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const px = Math.round(((e.clientX - rect.left) / rect.width) * PIXEL_W);
-    const py = Math.round(((e.clientY - rect.top) / rect.height) * PIXEL_H);
-    triggerTapCheer(px, py);
+  // 터치 탭(인사) vs 손가락 스르륵 문지르기(쓰다듬기!) 자동 구분
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = rubRef.current;
+    r.down = true;
+    r.dist = 0;
+    r.triggered = false;
+    r.lastX = e.clientX;
+    r.lastY = e.clientY;
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
 
-  const activeSpeech = touchSpeech ?? speech;
-  const currentMood = getMoodForScene(scene, tapHappyFlag);
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = rubRef.current;
+    if (!r.down) return;
+    const dx = e.clientX - r.lastX;
+    const dy = e.clientY - r.lastY;
+    r.lastX = e.clientX;
+    r.lastY = e.clientY;
+    r.dist += Math.hypot(dx, dy);
+
+    if (r.dist > 34 && !r.triggered) {
+      r.triggered = true;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const px = Math.round(((e.clientX - rect.left) / rect.width) * PIXEL_W);
+      const py = Math.round(((e.clientY - rect.top) / rect.height) * PIXEL_H);
+      animStateRef.current.hearts.push({ x: px, y: py, bornAt: performance.now() });
+      onRubPet();
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = rubRef.current;
+    const wasTap = r.dist < 12 && !r.triggered;
+    r.down = false;
+    if (wasTap) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const px = Math.round(((e.clientX - rect.left) / rect.width) * PIXEL_W);
+      const py = Math.round(((e.clientY - rect.top) / rect.height) * PIXEL_H);
+      triggerTapCheer(px, py);
+    }
+  };
+
+  const currentMood: BabyMood = interaction
+    ? interaction.mood ?? 'happy'
+    : getMoodForScene(scene, tapHappyFlag);
+
+  const portraitScene: DoodleScene = interaction ? 'idle' : scene;
 
   return (
     <div className="pixel-stage-frame">
@@ -939,10 +1059,15 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
 
       <div
         className="pixel-canvas-wrap"
-        onClick={handleStageTap}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={() => {
+          rubRef.current.down = false;
+        }}
         role="button"
         tabIndex={0}
-        aria-label="복쮸의 뱃속 하우스 (터치하면 복쮸가 반갑게 폴짝 뛰어요)"
+        aria-label="복쮸의 뱃속 하우스 (터치하면 인사, 문지르면 쓰다듬기)"
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -963,7 +1088,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
       <div className="rpg-dialog-box rpg-dialog-with-portrait">
         <BabyPortraitCanvas
           stage={weekData.stage}
-          scene={scene}
+          scene={portraitScene}
           mood={currentMood}
           speechKey={`${sceneKey}-${activeSpeech}`}
         />

@@ -127,6 +127,10 @@ body {
   background: var(--yellow);
 }
 
+.pixel-icon-btn.active-mint {
+  background: var(--mint);
+}
+
 .pixel-icon-btn:active {
   transform: translateY(2px);
   box-shadow: none;
@@ -291,6 +295,7 @@ body {
   background: #f5dec4;
   cursor: pointer;
   user-select: none;
+  touch-action: none;
 }
 
 .pixel-canvas {
@@ -405,6 +410,170 @@ body {
 @keyframes blinkCursor {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
+}
+
+/* ==================== 엄마 ↔ 복쮸 교감 도크 ('복쮸랑 놀기') ==================== */
+.bond-dock-section {
+  margin-bottom: 14px;
+  background: #f7edda;
+  border: 2px solid var(--wood-light);
+  border-radius: 13px;
+  padding: 9px 9px 10px;
+}
+
+.bond-heart-pill {
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  background: #fff2f0;
+  color: #c7474e;
+  border: 1.5px solid #e6a9a5;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.bond-dock-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.bond-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 7px 3px;
+  border-radius: 10px;
+  border: 2px solid var(--wood);
+  background: #fffdf7;
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--wood);
+  transition: transform 0.06s ease, box-shadow 0.06s ease, background 0.1s ease;
+}
+
+.bond-btn span {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.bond-btn strong {
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 10.5px;
+  letter-spacing: -0.02em;
+}
+
+.bond-btn:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.bond-btn.active {
+  background: #ffe3de;
+  border-color: var(--wood);
+}
+
+.snack-tray {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1.5px dashed #dec8a4;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  animation: receiptPop 0.15s ease-out;
+}
+
+.snack-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 4px;
+  border-radius: 8px;
+  border: 1.5px solid var(--wood);
+  background: #fffaf0;
+  color: var(--wood);
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 11px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--wood-light);
+}
+
+.snack-chip:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+/* 태담 말 걸기 모달 */
+.talk-body {
+  padding: 13px 15px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.quick-talk-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.quick-talk-chip {
+  padding: 9px 8px;
+  border-radius: 10px;
+  border: 2px solid var(--wood-light);
+  background: #fffdf7;
+  color: var(--wood);
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--wood-light);
+}
+
+.quick-talk-chip:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.talk-input-row {
+  display: flex;
+  gap: 7px;
+}
+
+.talk-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 2px solid var(--wood);
+  background: #fffdf7;
+  color: var(--ink);
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.talk-send-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 2px solid var(--wood);
+  background: var(--yellow);
+  color: var(--wood);
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--wood);
+}
+
+.talk-send-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 /* ==================== 도트 액션 패드 ('오늘의 신호') ==================== */

@@ -44,10 +44,28 @@ export type SoundKind =
   | 'scan'
   | 'heartbeat'
   | 'hammer'
+  | 'crane'
   | 'bubble'
+  | 'siren'
+  | 'kick'
+  | 'warmth'
   | 'alert'
   | 'sparkle'
-  | 'unlock';
+  | 'unlock'
+  | 'pet'
+  | 'munch'
+  | 'peekaboo'
+  | 'milestone';
+
+export type SnackId = 'strawberry' | 'tangerine' | 'milk' | 'water' | 'folate' | 'cake';
+
+export interface ActiveInteraction {
+  kind: 'pet' | 'snack' | 'peekaboo' | 'talk';
+  snackId?: SnackId;
+  startedAt: number;
+  speech: string;
+  mood?: 'happy' | 'normal' | 'pout' | 'calm' | 'working';
+}
 
 export interface WeekData {
   week: number;
