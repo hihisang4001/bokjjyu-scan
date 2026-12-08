@@ -381,7 +381,6 @@ export const App: React.FC = () => {
         {/* 하단 각인 */}
         <footer className="game-footer">
           <span>BOKJJYU HOUSE · 40W PIXEL PROJECT</span>
-          <span>정서적 공감용 시뮬레이터 (의료 진단 대체 불가)</span>
         </footer>
       </main>
 
