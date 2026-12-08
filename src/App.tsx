@@ -38,6 +38,8 @@ import {
   pickVariedSpeech,
 } from './data/interactions';
 import { scannerSound } from './utils/sound';
+import { getWeeklyPhoto } from './data/weeklyPhotos';
+import { requestBokjjyuAiReply, type ChatTurn } from './utils/aiChat';
 import type { ActiveInteraction, SnackId } from './types';
 
 const LS_EDD_KEY = 'bokjjyu_edd_iso_v1';
@@ -84,6 +86,8 @@ export const App: React.FC = () => {
   const [interactionTag, setInteractionTag] = useState<string | null>(null);
   const [snackTrayOpen, setSnackTrayOpen] = useState<boolean>(false);
   const interactionTimerRef = useRef<number | null>(null);
+  const talkHistoryRef = useRef<ChatTurn[]>([]);
+  const talkSeqRef = useRef<number>(0);
 
   const [weekDrawerOpen, setWeekDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -152,6 +156,7 @@ export const App: React.FC = () => {
   };
 
   const clearInteraction = () => {
+    talkSeqRef.current += 1;
     if (interactionTimerRef.current) {
       window.clearTimeout(interactionTimerRef.current);
       interactionTimerRef.current = null;
@@ -314,6 +319,7 @@ export const App: React.FC = () => {
 
   // ===== 엄마 ↔ 복쮸 4대 쌍방향 교감 핸들러 =====
   const handlePetBokjjyu = () => {
+    talkSeqRef.current += 1;
     setSnackTrayOpen(false);
     scannerSound.play('pet');
     const baseSpeech = pickVariedSpeech('pet', PET_SPEECHES);
@@ -331,6 +337,7 @@ export const App: React.FC = () => {
   };
 
   const handleGiveSnack = (snackId: SnackId) => {
+    talkSeqRef.current += 1;
     const snack = SNACKS_LIST.find((s) => s.id === snackId) ?? SNACKS_LIST[0];
     setSnackTrayOpen(false);
     scannerSound.play('click');
@@ -354,6 +361,7 @@ export const App: React.FC = () => {
   };
 
   const handlePeekaboo = () => {
+    talkSeqRef.current += 1;
     setSnackTrayOpen(false);
     scannerSound.play('peekaboo');
     const baseSpeech = pickVariedSpeech('peekaboo', PEEKABOO_SPEECHES);
@@ -370,9 +378,45 @@ export const App: React.FC = () => {
     );
   };
 
-  const handleSendTalk = (message: string) => {
+  const handleSendTalk = async (message: string) => {
+    const reqId = ++talkSeqRef.current;
     setSnackTrayOpen(false);
-    const reply = generateBokjjyuReply(message);
+    scannerSound.play('click');
+
+    // AI가 엄마 말씀에 맞춰 답장하는 0.5~1초 동안 귀여운 생각 중 말풍선 표시
+    startInteraction(
+      {
+        kind: 'talk',
+        startedAt: performance.now(),
+        speech: '음… 엄마 말씀 귀 쫑긋 듣고 답장 생각 중이에요! 💭',
+        mood: 'normal',
+      },
+      '💭 생각 중…',
+      9500
+    );
+
+    const photo = getWeeklyPhoto(weekData.week);
+    const aiReply = await requestBokjjyuAiReply({
+      message,
+      context: {
+        gaLabel: isViewingToday ? `${status.weeks}주 ${status.days}일차` : `${weekData.week}주차`,
+        stageName: weekData.stageName,
+        sizeFruit: `${weekData.sizeFruit} (${weekData.sizeMeasure})`,
+        photoTitle: photo.title,
+      },
+      history: talkHistoryRef.current,
+    });
+
+    // 응답 대기 중 다른 버튼(쓰다듬기/증상/새 말걸기)을 눌렀다면 이전 응답 무시
+    if (reqId !== talkSeqRef.current) return;
+
+    const reply = aiReply ?? generateBokjjyuReply(message);
+    talkHistoryRef.current = [
+      ...talkHistoryRef.current,
+      { role: 'user' as const, text: message },
+      { role: 'model' as const, text: reply.speech },
+    ].slice(-6);
+
     scannerSound.play(reply.mood === 'pout' ? 'warmth' : 'sparkle');
     const finalSpeech = addBondHeart(reply.speech) ?? reply.speech;
     startInteraction(
@@ -383,7 +427,7 @@ export const App: React.FC = () => {
         mood: reply.mood,
       },
       reply.annotation,
-      5000
+      7000
     );
   };
 

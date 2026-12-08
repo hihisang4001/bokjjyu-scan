@@ -34,7 +34,7 @@ export const TalkModal: React.FC<TalkModalProps> = ({ open, onSendTalk, onClose 
           <div>
             <h3>💬 복쮸에게 말 걸기</h3>
             <p className="modal-sub">
-              짧은 한마디를 건네면 복쮸가 표정과 함께 반갑게 답장해요!
+              오늘 있었던 일, 먹고 싶은 것, 기분 뭐든 적어 주시면 복쮸가 맞춰서 답장해요!
             </p>
           </div>
           <button type="button" className="icon-close-btn" onClick={onClose} aria-label="닫기">
@@ -66,8 +66,8 @@ export const TalkModal: React.FC<TalkModalProps> = ({ open, onSendTalk, onClose 
             <input
               type="text"
               className="talk-input"
-              placeholder="복쮸에게 직접 한마디 적어 보세요..."
-              maxLength={60}
+              placeholder="예: 방금 딸기 먹었어! / 오늘 회사에서 좀 피곤했어"
+              maxLength={120}
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
