@@ -1,18 +1,23 @@
 import React, { useMemo } from 'react';
 import { Heart, X } from 'lucide-react';
 import { FAMILY_PHOTO_SPEECHES, pickVariedSpeech } from '../data/interactions';
+import { getWeeklyPhoto } from '../data/weeklyPhotos';
 
 interface FamilyPhotoModalProps {
   open: boolean;
+  week: number;
   onClose: () => void;
 }
 
-export const FamilyPhotoModal: React.FC<FamilyPhotoModalProps> = ({ open, onClose }) => {
-  // 액자를 열 때마다 10가지 따뜻한 한마디 중 중복 없이 하나를 새로 표시!
+export const FamilyPhotoModal: React.FC<FamilyPhotoModalProps> = ({ open, week, onClose }) => {
+  const photo = useMemo(() => getWeeklyPhoto(week), [week]);
+
+  // 해당 사진 전용 복쮸 코멘트를 우선 보여주고, 여러 번 열면 공통 따뜻한 코멘트까지 중복 없이 순환!
   const photoSpeech = useMemo(() => {
-    if (!open) return FAMILY_PHOTO_SPEECHES[0];
-    return pickVariedSpeech('family_photo', FAMILY_PHOTO_SPEECHES);
-  }, [open]);
+    if (!open) return photo.speeches[0];
+    const combined = [...photo.speeches, ...FAMILY_PHOTO_SPEECHES.slice(0, 6)];
+    return pickVariedSpeech(`family_photo_${photo.id}`, combined);
+  }, [open, photo]);
 
   if (!open) return null;
 
@@ -22,7 +27,7 @@ export const FamilyPhotoModal: React.FC<FamilyPhotoModalProps> = ({ open, onClos
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="복쮸 방의 엄마 아빠 가족사진 액자"
+      aria-label={`${week}주차 복쮸 방의 가족사진 액자: ${photo.title}`}
     >
       <div
         className="modal-sheet modal-compact photo-modal"
@@ -30,8 +35,8 @@ export const FamilyPhotoModal: React.FC<FamilyPhotoModalProps> = ({ open, onClos
       >
         <div className="modal-header">
           <div>
-            <h3>🖼️ 복쮸 방의 가족사진 액자</h3>
-            <p className="modal-sub">엄마와 아빠가 복쮸를 처음 만난 소중한 날</p>
+            <h3>🖼️ {week}주차 액자 · {photo.title}</h3>
+            <p className="modal-sub">{photo.subtitle}</p>
           </div>
           <button
             type="button"
@@ -47,14 +52,14 @@ export const FamilyPhotoModal: React.FC<FamilyPhotoModalProps> = ({ open, onClos
           <div className="photo-modal-wood-frame">
             <div className="photo-modal-mat">
               <img
-                src="./couple-frame-pixel.png"
-                alt="엄마와 아빠가 임신테스트기 두 줄을 들고 웃는 16비트 도트 가족사진"
+                src={photo.src}
+                alt={`${photo.title} 16비트 도트 가족사진`}
                 className="photo-modal-pixel-img"
               />
             </div>
             <div className="photo-modal-plaque">
               <Heart size={12} fill="#ff7e72" color="#ff7e72" />
-              <span>OUR FIRST HELLO · 복쮸와 함께 시작된 날</span>
+              <span>{photo.plaque}</span>
             </div>
           </div>
 

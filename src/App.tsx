@@ -832,6 +832,7 @@ export const App: React.FC = () => {
 
       <FamilyPhotoModal
         open={familyPhotoOpen}
+        week={weekData.week}
         onClose={() => setFamilyPhotoOpen(false)}
       />
     </div>

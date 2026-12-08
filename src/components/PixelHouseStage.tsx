@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { ActiveInteraction, DoodleScene, SnackId, StageId, WeekData } from '../types';
 import { TOUCH_SPEECHES_BY_STAGE } from '../data/weeks';
 import { pickVariedSpeech } from '../data/interactions';
+import { getWeeklyPhoto } from '../data/weeklyPhotos';
 import { PIXEL_H, PIXEL_W, drawPixelRoom } from '../pixel/rooms';
 import {
   BabyMood,
@@ -1064,6 +1065,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
 
   const framePos = ROOM_FRAME_POS[weekData.stage];
   const isNightScene = scene === 'nightGym' && interaction === null;
+  const weeklyPhoto = getWeeklyPhoto(weekData.week);
 
   return (
     <div className="pixel-stage-frame">
@@ -1110,14 +1112,15 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             e.stopPropagation();
             onOpenFamilyPhoto();
           }}
-          aria-label="복쮸 방 벽에 걸린 엄마 아빠 도트 사진 액자 크게 보기"
-          title="엄마·아빠 가족사진 액자 크게 보기"
+          aria-label={`복쮸 방 벽에 걸린 ${weekData.week}주차 가족사진 액자 (${weeklyPhoto.title}) 크게 보기`}
+          title={`${weekData.week}주차 추억 액자 · ${weeklyPhoto.title}`}
         >
           <span className="room-frame-pin" aria-hidden="true" />
           <span className="room-frame-inner">
             <img
-              src="./couple-frame-pixel.png"
-              alt="엄마 아빠 도트 가족사진"
+              key={weeklyPhoto.id}
+              src={weeklyPhoto.src}
+              alt={`${weekData.week}주차 추억 도트 사진: ${weeklyPhoto.title}`}
               className="room-frame-img"
               draggable={false}
             />

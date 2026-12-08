@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import type { WeekData } from '../types';
 import { scannerSound } from '../utils/sound';
+import { getWeeklyPhoto } from '../data/weeklyPhotos';
 
 interface WeeklyGiftModalProps {
   weekData: WeekData | null;
@@ -19,6 +20,8 @@ export const WeeklyGiftModal: React.FC<WeeklyGiftModalProps> = ({
   }, [weekData]);
 
   if (!weekData) return null;
+
+  const weeklyPhoto = getWeeklyPhoto(weekData.week);
 
   const handleUnbox = () => {
     setOpened(true);
@@ -60,7 +63,7 @@ export const WeeklyGiftModal: React.FC<WeeklyGiftModalProps> = ({
                 {weekData.week}주차 선물 상자를 톡 눌러 열어 보세요!
               </strong>
               <span className="gift-tap-sub">
-                새 방 아이템 + 아빠의 {weekData.week}주차 응원 쪽지가 들어 있어요
+                새 방 아이템 + 이번 주 추억 도트 액자 + 아빠 응원 쪽지
               </span>
             </button>
           ) : (
@@ -73,6 +76,21 @@ export const WeeklyGiftModal: React.FC<WeeklyGiftModalProps> = ({
                   <span className="gift-item-size">
                     이번 주 복쮸 크기: {weekData.sizeFruit} ({weekData.sizeMeasure})
                   </span>
+                </div>
+              </div>
+
+              <div className="gift-photo-reveal">
+                <div className="gift-photo-thumb-frame">
+                  <img
+                    src={weeklyPhoto.src}
+                    alt={`${weekData.week}주차 추억 도트 액자: ${weeklyPhoto.title}`}
+                    className="gift-photo-thumb"
+                  />
+                </div>
+                <div className="gift-item-info">
+                  <span className="gift-new-badge">NEW PHOTO FRAME</span>
+                  <strong>🖼️ {weeklyPhoto.title}</strong>
+                  <span className="gift-item-size">{weeklyPhoto.subtitle}</span>
                 </div>
               </div>
 
