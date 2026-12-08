@@ -20,7 +20,7 @@ function resolveChatEndpoint(): string {
     return custom.trim();
   }
   if (typeof window !== 'undefined' && window.location.hostname.endsWith('github.io')) {
-    return 'https://bokjjyu-scan.vercel.app/api/chat';
+    return 'https://bokjjyu-scan-7ytk.vercel.app/api/chat';
   }
   return '/api/chat';
 }

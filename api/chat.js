@@ -58,20 +58,16 @@ function buildSystemInstruction(ctx) {
 }
 
 async function callGemini(apiKey, model, systemText, contents) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+  const cleanModel = model.replace(/^models\//, '');
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent?key=${encodeURIComponent(
     apiKey
   )}`;
 
   const generationConfig = {
     temperature: 0.85,
-    maxOutputTokens: 240,
+    maxOutputTokens: 320,
     responseMimeType: 'application/json',
   };
-
-  // gemini-2.5-flash는 thinking 예산을 0으로 두면 0.6~1초 이내 초고속 응답
-  if (model.startsWith('gemini-2.5')) {
-    generationConfig.thinkingConfig = { thinkingBudget: 0 };
-  }
 
   const response = await fetch(endpoint, {
     method: 'POST',
@@ -85,13 +81,18 @@ async function callGemini(apiKey, model, systemText, contents) {
 
   if (!response.ok) {
     const errText = await response.text().catch(() => '');
-    throw new Error(`Gemini ${model} HTTP ${response.status}: ${errText.slice(0, 180)}`);
+    throw new Error(`Gemini ${cleanModel} HTTP ${response.status}: ${errText.slice(0, 180)}`);
   }
 
   const data = await response.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  const parts = data?.candidates?.[0]?.content?.parts || [];
+  // thinking 파트가 섞여 있을 수 있으므로 마지막 비-thought 텍스트 파트 추출
+  const textPart =
+    [...parts].reverse().find((p) => typeof p?.text === 'string' && !p?.thought) ||
+    parts.find((p) => typeof p?.text === 'string');
+  const rawText = textPart?.text;
   if (!rawText || typeof rawText !== 'string') {
-    throw new Error(`Gemini ${model} empty response`);
+    throw new Error(`Gemini ${cleanModel} empty response`);
   }
 
   const cleaned = rawText
@@ -99,11 +100,25 @@ async function callGemini(apiKey, model, systemText, contents) {
     .replace(/^```json\s*/i, '')
     .replace(/^```\s*/i, '')
     .replace(/\s*```$/, '');
-  const parsed = JSON.parse(cleaned);
+
+  let parsed;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    // JSON 포맷이 살짝 깨져도 순수 텍스트가 있으면 그대로 복쮸 대사로 살려냄!
+    const fallbackSpeech = cleaned.replace(/[{}"]/g, '').trim();
+    if (!fallbackSpeech) throw new Error(`Gemini ${cleanModel} invalid JSON`);
+    return {
+      speech: fallbackSpeech.slice(0, 150),
+      mood: 'happy',
+      annotation: '💬 복쮸 답장 ♥',
+      model: cleanModel,
+    };
+  }
 
   const speech = typeof parsed.speech === 'string' ? parsed.speech.trim() : '';
   if (!speech) {
-    throw new Error(`Gemini ${model} missing speech field`);
+    throw new Error(`Gemini ${cleanModel} missing speech field`);
   }
 
   const mood = VALID_MOODS.has(parsed.mood) ? parsed.mood : 'happy';
@@ -112,7 +127,33 @@ async function callGemini(apiKey, model, systemText, contents) {
       ? parsed.annotation.trim().slice(0, 18)
       : '💬 복쮸 답장 ♥';
 
-  return { speech: speech.slice(0, 150), mood, annotation, model };
+  return { speech: speech.slice(0, 150), mood, annotation, model: cleanModel };
+}
+
+async function discoverFlashModels(apiKey) {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const list = Array.isArray(data.models) ? data.models : [];
+    return list
+      .filter(
+        (m) =>
+          typeof m?.name === 'string' &&
+          m.name.includes('flash') &&
+          !m.name.includes('image') &&
+          !m.name.includes('tts') &&
+          !m.name.includes('audio') &&
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes('generateContent')
+      )
+      .map((m) => m.name.replace(/^models\//, ''))
+      .reverse();
+  } catch {
+    return [];
+  }
 }
 
 export default async function handler(req, res) {
@@ -167,21 +208,33 @@ export default async function handler(req, res) {
     });
 
     const systemText = buildSystemInstruction(body.context);
-    const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
-    let lastError = null;
+    const primaryModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest'];
+    const errors = [];
 
-    for (const model of models) {
+    for (const model of primaryModels) {
       try {
         const result = await callGemini(apiKey, model, systemText, contents);
         return res.status(200).json(result);
       } catch (err) {
-        lastError = err;
+        errors.push(err instanceof Error ? err.message : String(err));
+      }
+    }
+
+    // 기본 모델들이 모두 실패하면 API 키에서 사용 가능한 최신 flash 모델을 자동 조회해 호출!
+    const discovered = await discoverFlashModels(apiKey);
+    for (const model of discovered.slice(0, 3)) {
+      if (primaryModels.includes(model)) continue;
+      try {
+        const result = await callGemini(apiKey, model, systemText, contents);
+        return res.status(200).json(result);
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err));
       }
     }
 
     return res.status(502).json({
       error: 'AI generation failed',
-      detail: lastError instanceof Error ? lastError.message : 'Unknown error',
+      details: errors,
     });
   } catch (err) {
     return res.status(400).json({
