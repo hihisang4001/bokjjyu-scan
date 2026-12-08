@@ -67,6 +67,21 @@ export interface ActiveInteraction {
   mood?: 'happy' | 'normal' | 'pout' | 'calm' | 'working';
 }
 
+export type BondLogKind = 'talk' | 'snack' | 'pet' | 'peekaboo' | 'symptom';
+
+export interface BondLogEntry {
+  id: string;
+  createdAt: number;
+  dateKey: string; // YYYY.MM.DD
+  timeLabel: string; // HH:MM
+  gaLabel: string; // 예: 5주 2일차
+  kind: BondLogKind;
+  emoji: string;
+  title: string;
+  momNote?: string;
+  bokjjyuReply: string;
+}
+
 export interface WeekData {
   week: number;
   stage: StageId;
