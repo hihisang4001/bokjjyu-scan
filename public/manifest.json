@@ -1,12 +1,12 @@
 {
-  "name": "BOKJJYU-SCAN 40W · 복쮸 휴대용 초음파 스캐너",
-  "short_name": "복쮸 스캐너",
-  "description": "엄마 몸의 신호를 복쮸의 40주 뱃속 프로젝트로 번역해 주는 휴대용 초음파 시뮬레이터",
+  "name": "복쮸의 뱃속 하우스 · 40주 도트 성장 게임",
+  "short_name": "복쮸 하우스",
+  "description": "엄마 몸의 작은 신호들을 복쮸의 40주 뱃속 하우스 도트 게임으로 번역해 주는 성장 시뮬레이터",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#DEDAD2",
-  "theme_color": "#DEDAD2",
+  "background_color": "#F4EAD5",
+  "theme_color": "#F4EAD5",
   "icons": [
     {
       "src": "./icon.svg",

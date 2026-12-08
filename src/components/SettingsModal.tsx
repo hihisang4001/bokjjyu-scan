@@ -51,11 +51,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="스캐너 설정">
+    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="복쮸 하우스 설정">
       <div className="modal-sheet modal-compact" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <h3>스캐너 기준일 설정</h3>
+            <h3>복쮸 하우스 기준일 설정</h3>
             <p className="modal-sub">
               병원에서 최종 예정일이 조정되면 언제든 바꿀 수 있어요.
             </p>

@@ -19,7 +19,7 @@ export const SafetyModal: React.FC<SafetyModalProps> = ({ open, onClose }) => {
             <div>
               <h3>이럴 땐 바로 병원에 확인해요</h3>
               <p className="modal-sub">
-                복쮸 스캐너는 따뜻한 공감·위로용이에요. 아래 신호는 꼭 진료를 받아 주세요.
+                복쮸 하우스는 따뜻한 공감·위로 게임이에요. 아래 신호는 꼭 진료를 받아 주세요.
               </p>
             </div>
           </div>

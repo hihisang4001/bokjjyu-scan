@@ -1,27 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#E4E0D8"/>
-  <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="#C9C3B7" stroke-width="10"/>
-  <!-- Top LED & Model Pill -->
-  <circle cx="96" cy="86" r="14" fill="#F5C23B"/>
-  <rect x="128" y="74" width="160" height="24" rx="12" fill="#CFC9BD"/>
-  <!-- Dark Ultrasound Screen -->
-  <rect x="64" y="132" width="384" height="252" rx="34" fill="#1D2227"/>
-  <rect x="80" y="148" width="352" height="220" rx="22" fill="#0B1116"/>
-  <!-- Ultrasound Sector Arc -->
-  <path d="M 256 164 L 116 320 A 210 210 0 0 0 396 320 Z" fill="#192832" opacity="0.7"/>
-  <!-- Glowing Bean Silhouette -->
-  <ellipse cx="256" cy="272" rx="46" ry="38" fill="#E8F1F5" opacity="0.88"/>
-  <!-- Cute Safety Helmet Doodle -->
-  <path d="M 218 242 C 218 206, 294 206, 294 242 Z" fill="#F5C23B" stroke="#FFF4C8" stroke-width="5" stroke-linejoin="round"/>
-  <rect x="206" y="238" width="100" height="14" rx="7" fill="#F5C23B" stroke="#FFF4C8" stroke-width="4"/>
-  <!-- Cute Face -->
-  <circle cx="240" cy="272" r="5" fill="#0B1116"/>
-  <circle cx="272" cy="272" r="5" fill="#0B1116"/>
-  <path d="M 248 282 Q 256 290 264 282" fill="none" stroke="#0B1116" stroke-width="4.5" stroke-linecap="round"/>
-  <!-- Sparkles -->
-  <path d="M 326 218 L 332 232 L 346 238 L 332 244 L 326 258 L 320 244 L 306 238 L 320 232 Z" fill="#F5C23B"/>
-  <!-- Bottom Hardware Buttons -->
-  <rect x="84" y="414" width="96" height="36" rx="14" fill="#F5C23B"/>
-  <rect x="208" y="414" width="96" height="36" rx="14" fill="#D2CCC0"/>
-  <rect x="332" y="414" width="96" height="36" rx="14" fill="#D2CCC0"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- Warm Cozy Cream Background -->
+  <rect width="16" height="16" fill="#F4EAD5"/>
+  <!-- Cute Pixel Roof -->
+  <rect x="3" y="2" width="10" height="1" fill="#E07A5F"/>
+  <rect x="2" y="3" width="12" height="2" fill="#E07A5F"/>
+  <rect x="1" y="5" width="14" height="1" fill="#C45C42"/>
+  <!-- House Walls -->
+  <rect x="2" y="6" width="12" height="8" fill="#FFF8EB"/>
+  <rect x="2" y="6" width="1" height="8" fill="#5C4033"/>
+  <rect x="13" y="6" width="1" height="8" fill="#5C4033"/>
+  <rect x="2" y="14" width="12" height="1" fill="#5C4033"/>
+  <!-- Tiny Pixel Baby Bokjjyu in Yellow Helmet -->
+  <rect x="6" y="7" width="4" height="2" fill="#F5C23B"/>
+  <rect x="5" y="8" width="6" height="1" fill="#E6A91A"/>
+  <rect x="6" y="9" width="4" height="3" fill="#FFD9C0"/>
+  <rect x="6" y="10" width="1" height="1" fill="#3B241D"/>
+  <rect x="9" y="10" width="1" height="1" fill="#3B241D"/>
+  <rect x="5" y="11" width="1" height="1" fill="#FF8A94"/>
+  <rect x="10" y="11" width="1" height="1" fill="#FF8A94"/>
+  <rect x="6" y="12" width="4" height="2" fill="#FFF2CC"/>
+  <!-- Pixel Heart -->
+  <rect x="11" y="7" width="1" height="1" fill="#FF7B89"/>
 </svg>

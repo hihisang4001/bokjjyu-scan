@@ -1,6 +1,7 @@
 import type { SoundKind } from '../types';
 
-class ScannerSoundEngine {
+// 따뜻한 8비트 레트로 게임기(GBA/다마고치) Web Audio 사운드 엔진
+class RetroSoundEngine {
   private ctx: AudioContext | null = null;
   private enabled = true;
 
@@ -31,11 +32,11 @@ class ScannerSoundEngine {
     }
   }
 
-  private playTone(
+  private playChip(
     freq: number,
     duration: number,
-    type: OscillatorType = 'sine',
-    volume = 0.08,
+    type: OscillatorType = 'square',
+    volume = 0.045,
     delay = 0,
     endFreq?: number
   ): void {
@@ -49,11 +50,11 @@ class ScannerSoundEngine {
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
     if (endFreq !== undefined) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
     }
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
@@ -68,54 +69,52 @@ class ScannerSoundEngine {
 
     switch (kind) {
       case 'click':
-        this.playTone(760, 0.045, 'triangle', 0.06, 0, 520);
+        this.playChip(660, 0.045, 'square', 0.035, 0, 520);
         break;
 
       case 'scan':
-        this.playTone(620, 0.07, 'sine', 0.065, 0, 880);
-        this.playTone(940, 0.11, 'sine', 0.055, 0.08, 1180);
+        this.playChip(523.25, 0.06, 'square', 0.035, 0);
+        this.playChip(783.99, 0.08, 'square', 0.035, 0.065);
         break;
 
       case 'heartbeat':
-        // 부드러운 두근-두근 펄스
-        this.playTone(98, 0.11, 'sine', 0.14, 0, 58);
-        this.playTone(86, 0.13, 'sine', 0.11, 0.17, 48);
+        // 귀여운 8비트 폴짝·하트 효과음
+        this.playChip(587.33, 0.06, 'triangle', 0.075, 0);
+        this.playChip(880, 0.1, 'triangle', 0.075, 0.07);
         break;
 
       case 'hammer':
-        // 톡! 톡! 귀여운 망치질 효과음
-        this.playTone(540, 0.055, 'triangle', 0.08, 0, 260);
-        this.playTone(620, 0.055, 'triangle', 0.08, 0.14, 290);
+        // 톡! 톡! 8비트 망치질
+        this.playChip(440, 0.05, 'square', 0.04, 0, 220);
+        this.playChip(520, 0.05, 'square', 0.04, 0.12, 240);
         break;
 
       case 'bubble':
-        // 뽀글-뽀글 물방울 상승음
-        this.playTone(340, 0.09, 'sine', 0.07, 0, 680);
-        this.playTone(460, 0.1, 'sine', 0.065, 0.11, 920);
+        // 뽀글뽀글 8비트 상승음
+        this.playChip(392, 0.07, 'triangle', 0.07, 0, 784);
+        this.playChip(523, 0.08, 'triangle', 0.065, 0.09, 1046);
         break;
 
       case 'alert':
-        // 부드러운 감리관 알림 삐-삐
-        this.playTone(720, 0.075, 'sine', 0.06, 0);
-        this.playTone(580, 0.09, 'sine', 0.055, 0.095);
+        this.playChip(659.25, 0.07, 'square', 0.032, 0);
+        this.playChip(523.25, 0.09, 'square', 0.032, 0.085);
         break;
 
       case 'sparkle':
-        // 따뜻한 반짝 3음
-        this.playTone(660, 0.08, 'sine', 0.055, 0);
-        this.playTone(880, 0.09, 'sine', 0.055, 0.07);
-        this.playTone(1046, 0.13, 'sine', 0.05, 0.14);
+        this.playChip(659.25, 0.065, 'triangle', 0.065, 0);
+        this.playChip(783.99, 0.065, 'triangle', 0.065, 0.065);
+        this.playChip(1046.5, 0.11, 'triangle', 0.065, 0.13);
         break;
 
       case 'unlock':
-        // 주수 해금 팡파레 4화음
-        this.playTone(523.25, 0.11, 'triangle', 0.07, 0);
-        this.playTone(659.25, 0.11, 'triangle', 0.07, 0.1);
-        this.playTone(783.99, 0.12, 'triangle', 0.075, 0.2);
-        this.playTone(1046.5, 0.28, 'sine', 0.08, 0.31);
+        // 8비트 레벨업 팡파레!
+        this.playChip(523.25, 0.08, 'square', 0.038, 0);
+        this.playChip(659.25, 0.08, 'square', 0.038, 0.085);
+        this.playChip(783.99, 0.09, 'square', 0.04, 0.17);
+        this.playChip(1046.5, 0.22, 'triangle', 0.075, 0.27);
         break;
     }
   }
 }
 
-export const scannerSound = new ScannerSoundEngine();
+export const scannerSound = new RetroSoundEngine();

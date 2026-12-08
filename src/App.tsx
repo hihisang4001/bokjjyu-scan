@@ -9,7 +9,7 @@ import {
   ChevronRight,
   Unlock,
 } from 'lucide-react';
-import { UltrasoundMonitor } from './components/UltrasoundMonitor';
+import { PixelHouseStage } from './components/PixelHouseStage';
 import { ReportReceipt } from './components/ReportReceipt';
 import { WeekDrawerModal } from './components/WeekDrawerModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -54,14 +54,14 @@ export const App: React.FC = () => {
 
   const [viewingWeek, setViewingWeek] = useState<number>(status.unlockedMaxWeek);
   const [activeSymptomId, setActiveSymptomId] = useState<string | null>(null);
-  const [scanPulseKey, setScanPulseKey] = useState<number>(0);
+  const [sceneKey, setSceneKey] = useState<number>(0);
 
   const [weekDrawerOpen, setWeekDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [safetyOpen, setSafetyOpen] = useState(false);
   const [allSymptomsOpen, setAllSymptomsOpen] = useState(false);
 
-  // 아빠용 숨은 미리보기 모드 (로고 5회 연속 탭)
+  // 아빠용 숨은 미리보기 모드 (타이틀 5회 연속 탭)
   const [dadPreview, setDadPreview] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const logoTapCount = useRef(0);
@@ -88,7 +88,6 @@ export const App: React.FC = () => {
     });
   }, [status.unlockedMaxWeek, dadPreview]);
 
-  // 주수 진입 체크 (이전에 본 주수보다 현재 주수가 올라갔을 때 축하 배너 표시)
   useEffect(() => {
     try {
       const prevSeen = Number(localStorage.getItem(LS_LAST_WEEK_KEY));
@@ -124,11 +123,11 @@ export const App: React.FC = () => {
   }, [activeSymptomId, weekData.trimester]);
 
   const isViewingToday = viewingWeek === status.unlockedMaxWeek;
-  const displayGA = isViewingToday
-    ? `GA ${String(status.weeks).padStart(2, '0')}w${status.days}d`
-    : `GA ${String(viewingWeek).padStart(2, '0')}w · ${
+  const displayBadge = isViewingToday
+    ? `♥ ${status.weeks}주 ${status.days}일차`
+    : `♥ ${viewingWeek}주차 (${
         viewingWeek < status.unlockedMaxWeek ? '복습' : '미리보기'
-      }`;
+      })`;
 
   const handleSaveEdd = (newEdd: string) => {
     setEddIso(newEdd);
@@ -140,7 +139,7 @@ export const App: React.FC = () => {
     const nextStatus = calculatePregnancyStatus(newEdd);
     setViewingWeek(nextStatus.unlockedMaxWeek);
     setActiveSymptomId(null);
-    setScanPulseKey((k) => k + 1);
+    setSceneKey((k) => k + 1);
     scannerSound.play('scan');
     showToast(`기준 주수가 ${nextStatus.weeks}주 ${nextStatus.days}일차로 설정됐어요!`);
   };
@@ -151,9 +150,9 @@ export const App: React.FC = () => {
     scannerSound.setEnabled(next);
     if (next) {
       scannerSound.play('click');
-      showToast('🔊 스캐너 사운드가 켜졌어요');
+      showToast('🔊 8비트 효과음이 켜졌어요');
     } else {
-      showToast('🔇 스캐너 사운드가 꺼졌어요');
+      showToast('🔇 8비트 효과음이 꺼졌어요');
     }
   };
 
@@ -167,10 +166,10 @@ export const App: React.FC = () => {
       setDadPreview(next);
       scannerSound.play(next ? 'unlock' : 'click');
       if (next) {
-        showToast('🔧 아빠 미리보기 ON! 4~40주 전체 탐색 가능');
+        showToast('🔧 아빠 미리보기 ON! 4~40주 전체 방 구경 가능');
       } else {
         setViewingWeek(status.unlockedMaxWeek);
-        showToast('🔒 아빠 미리보기 OFF · 실제 주수로 복귀');
+        showToast('🔒 아빠 미리보기 OFF · 오늘 주수로 복귀');
       }
       return;
     }
@@ -183,41 +182,42 @@ export const App: React.FC = () => {
   const handleSelectSymptom = (id: string) => {
     if (activeSymptomId === id) {
       setActiveSymptomId(null);
-      setScanPulseKey((k) => k + 1);
+      setSceneKey((k) => k + 1);
       scannerSound.play('click');
       return;
     }
     const sym = SYMPTOMS_DATA.find((s) => s.id === id);
     setActiveSymptomId(id);
-    setScanPulseKey((k) => k + 1);
+    setSceneKey((k) => k + 1);
     scannerSound.play(sym?.soundKind ?? 'scan');
   };
 
   const handleSelectWeek = (week: number) => {
     setViewingWeek(week);
     setActiveSymptomId(null);
-    setScanPulseKey((k) => k + 1);
+    setSceneKey((k) => k + 1);
     scannerSound.play('scan');
   };
 
   const handleTapBokjjyu = () => {
-    scannerSound.play(weekData.week >= 6 ? 'heartbeat' : 'sparkle');
+    scannerSound.play('heartbeat');
   };
 
   return (
     <div className="app-viewport">
-      <main className="scanner-chassis">
-        {/* 상단 기기 헤더 (LED + 모델명 + 사운드/설정 스위치) */}
-        <header className="chassis-header">
+      <main className="game-shell">
+        {/* 상단 도트 게임 타이틀 바 */}
+        <header className="game-header">
           <button
             type="button"
             className="brand-block"
             onClick={handleLogoTap}
-            aria-label="BOKJJYU-SCAN 40W"
+            aria-label="복쮸의 뱃속 하우스"
           >
-            <span className="live-led" aria-hidden="true" />
-            <span className="brand-model">BOKJJYU-SCAN</span>
-            <span className="brand-tag">40W</span>
+            <span className="pixel-house-dot" aria-hidden="true">
+              🏠
+            </span>
+            <span className="brand-title">복쮸의 뱃속 하우스</span>
             {dadPreview && (
               <span className="mini-dad-badge" title="아빠 미리보기 모드">
                 <Unlock size={10} />
@@ -228,16 +228,16 @@ export const App: React.FC = () => {
           <div className="header-controls">
             <button
               type="button"
-              className={`hw-icon-btn ${soundEnabled ? 'active' : ''}`}
+              className={`pixel-icon-btn ${soundEnabled ? 'active' : ''}`}
               onClick={handleToggleSound}
-              aria-label={soundEnabled ? '사운드 끄기' : '사운드 켜기'}
-              title={soundEnabled ? '사운드 ON' : '사운드 OFF'}
+              aria-label={soundEnabled ? '효과음 끄기' : '효과음 켜기'}
+              title={soundEnabled ? '8비트 효과음 ON' : '효과음 OFF'}
             >
-              {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+              {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
             </button>
             <button
               type="button"
-              className="hw-icon-btn"
+              className="pixel-icon-btn"
               onClick={() => {
                 scannerSound.play('click');
                 setSettingsOpen(true);
@@ -245,43 +245,43 @@ export const App: React.FC = () => {
               aria-label="기준일 설정"
               title="기준일 설정"
             >
-              <Settings size={16} />
+              <Settings size={15} />
             </button>
           </div>
         </header>
 
-        {/* 미니 LCD 주수 & 해금 상태바 */}
+        {/* 주수 & 6단계 하우스 업그레이드 진행 바 */}
         <button
           type="button"
-          className="lcd-strip"
+          className="status-strip"
           onClick={() => {
             scannerSound.play('click');
             setWeekDrawerOpen(true);
           }}
         >
-          <div className="lcd-left">
-            <span className="lcd-week-pill">
+          <div className="status-left">
+            <span className="status-week-tag">
               {isViewingToday
                 ? `${status.weeks}주 ${status.days}일차`
                 : `${viewingWeek}주차 (${
                     viewingWeek < status.unlockedMaxWeek ? '복습' : '미리보기'
                   })`}
             </span>
-            <span className="lcd-dday">
+            <span className="status-dday">
               {status.dDay >= 0 ? `D-${status.dDay}` : `D+${Math.abs(status.dDay)}`}
             </span>
           </div>
 
-          <div className="lcd-right">
-            <div className="stage-dots" aria-hidden="true">
+          <div className="status-right">
+            <div className="stage-hearts" aria-hidden="true">
               {[1, 2, 3, 4, 5, 6].map((s) => (
                 <span
                   key={s}
-                  className={`stage-dot ${s <= weekData.stage ? 'filled' : ''}`}
+                  className={`stage-pip ${s <= weekData.stage ? 'filled' : ''}`}
                 />
               ))}
             </div>
-            <span className="lcd-unlock-chip">
+            <span className="status-unlock-chip">
               {status.unlockedMaxWeek < 40 ? (
                 <>
                   <Lock size={10} /> {status.unlockedMaxWeek + 1}주 D-{status.daysToNextWeek}
@@ -299,7 +299,8 @@ export const App: React.FC = () => {
           <div className="unlock-banner">
             <Sparkles size={15} />
             <span>
-              <strong>{unlockBannerWeek}주차 해금!</strong> {getWeekData(unlockBannerWeek).unlockHeadline}
+              <strong>LV UP! {unlockBannerWeek}주차 해금!</strong>{' '}
+              {getWeekData(unlockBannerWeek).unlockHeadline}
             </span>
             <button type="button" onClick={() => setUnlockBannerWeek(null)}>
               확인
@@ -308,68 +309,67 @@ export const App: React.FC = () => {
         )}
 
         {/* 토스트 메시지 */}
-        {toastMsg && <div className="scanner-toast">{toastMsg}</div>}
+        {toastMsg && <div className="game-toast">{toastMsg}</div>}
 
-        {/* 중앙 초음파 액정 모니터 */}
-        <UltrasoundMonitor
+        {/* 16비트 픽셀 하우스 스테이지 + RPG 대화창 */}
+        <PixelHouseStage
           weekData={weekData}
-          displayGA={displayGA}
+          displayBadge={displayBadge}
           scene={activeSymptom?.scene ?? 'idle'}
           annotation={activeSymptom?.annotation ?? weekData.idleAnnotation}
           speech={activeSymptom?.speech ?? weekData.idleSpeech}
-          scanPulseKey={scanPulseKey}
+          sceneKey={sceneKey}
           onTapBokjjyu={handleTapBokjjyu}
         />
 
-        {/* 하단 물리 버튼형 '오늘의 신호' 패드 */}
-        <section className="keypad-section" aria-label="오늘의 신체 신호 선택">
-          <div className="keypad-label-row">
-            <span className="keypad-label">
-              SIGNAL PAD · {getTrimesterLabel(weekData.trimester)} 맞춤 신호
+        {/* 하단 도트 게임 액션 패드 ('오늘의 신호') */}
+        <section className="action-pad-section" aria-label="오늘 엄마 몸의 신호 선택">
+          <div className="pad-header-row">
+            <span className="pad-title">
+              ★ 오늘의 신호 ({getTrimesterLabel(weekData.trimester)} 맞춤)
             </span>
-            <span className="keypad-hint">버튼을 눌러 복쮸 현장 확인</span>
+            <span className="pad-hint">누르면 복쮸가 반응해요!</span>
           </div>
 
-          <div className="keypad-grid">
+          <div className="pad-grid">
             {featuredSymptoms.slice(0, 8).map((sym) => {
               const isSelected = activeSymptomId === sym.id;
               return (
                 <button
                   key={sym.id}
                   type="button"
-                  className={`hw-keycap ${isSelected ? 'pressed' : ''}`}
+                  className={`pixel-btn ${isSelected ? 'selected' : ''}`}
                   onClick={() => handleSelectSymptom(sym.id)}
                 >
-                  <span className={`key-led ${isSelected ? 'on' : ''}`} aria-hidden="true" />
-                  <span className="key-emoji" aria-hidden="true">
+                  <span className="pixel-btn-emoji" aria-hidden="true">
                     {sym.emoji}
                   </span>
-                  <span className="key-text">{sym.shortLabel}</span>
+                  <span className="pixel-btn-text">{sym.shortLabel}</span>
                 </button>
               );
             })}
 
             <button
               type="button"
-              className="hw-keycap hw-keycap-more"
+              className="pixel-btn pixel-btn-more"
               onClick={() => {
                 scannerSound.play('click');
                 setAllSymptomsOpen(true);
               }}
             >
-              <Plus size={18} />
-              <span className="key-text">다른 신호</span>
+              <Plus size={17} />
+              <span className="pixel-btn-text">다른 신호</span>
             </button>
           </div>
         </section>
 
-        {/* 최하단 복쮸 현장 리포트 영수증 카드 */}
+        {/* 최하단 복쮸 현장 리포트 카드 */}
         <ReportReceipt
           weekData={weekData}
           activeSymptom={activeSymptom}
           onResetSymptom={() => {
             setActiveSymptomId(null);
-            setScanPulseKey((k) => k + 1);
+            setSceneKey((k) => k + 1);
             scannerSound.play('click');
           }}
           onOpenSafety={() => {
@@ -378,9 +378,9 @@ export const App: React.FC = () => {
           }}
         />
 
-        {/* 하단 기기 각인 */}
-        <footer className="chassis-footer">
-          <span>FOR MOM &amp; BOKJJYU · 40W PROJECT</span>
+        {/* 하단 각인 */}
+        <footer className="game-footer">
+          <span>BOKJJYU HOUSE · 40W PIXEL PROJECT</span>
           <span>정서적 공감용 시뮬레이터 (의료 진단 대체 불가)</span>
         </footer>
       </main>
@@ -396,7 +396,7 @@ export const App: React.FC = () => {
         onToggleDadPreview={() => {
           setDadPreview(false);
           setViewingWeek(status.unlockedMaxWeek);
-          showToast('🔒 아빠 미리보기 OFF · 실제 주수로 복귀');
+          showToast('🔒 아빠 미리보기 OFF · 오늘 주수로 복귀');
         }}
         onClose={() => setWeekDrawerOpen(false)}
       />
