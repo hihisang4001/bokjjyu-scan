@@ -9,7 +9,6 @@ import {
   getIntegerGrowthMetrics,
   getMoodForScene,
 } from '../pixel/babyHiRes';
-import { BabyPortraitCanvas } from './BabyPortraitCanvas';
 import { scannerSound } from '../utils/sound';
 import {
   BASE_PALETTE,
@@ -58,6 +57,10 @@ interface PixelHeartPop {
   y: number;
   bornAt: number;
 }
+
+// 160x144 확장 방의 세로 시프트 (상단 0~44px은 말풍선 전용 여유 벽면)
+const S = 36;
+const WALL_S = 34;
 
 function getSnackSprite(snackId?: SnackId): readonly string[] {
   switch (snackId) {
@@ -128,9 +131,8 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
   onRubPet,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const bubbleTailRef = useRef<HTMLSpanElement | null>(null);
   const [touchSpeech, setTouchSpeech] = useState<string | null>(null);
-  const [tapHappyFlag, setTapHappyFlag] = useState(false);
-  const happyTimerRef = useRef<number | null>(null);
   const firstRenderRef = useRef(true);
 
   // 손가락 문지르기 쓰다듬기 트래커
@@ -152,11 +154,6 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
 
   useEffect(() => {
     setTouchSpeech(null);
-    setTapHappyFlag(false);
-    if (happyTimerRef.current) {
-      window.clearTimeout(happyTimerRef.current);
-      happyTimerRef.current = null;
-    }
     animStateRef.current.x = 64;
     animStateRef.current.happyUntil = 0;
   }, [sceneKey]);
@@ -168,17 +165,11 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
     const now = performance.now();
     if (interaction.kind === 'pet' || interaction.kind === 'talk') {
       animStateRef.current.hearts.push(
-        { x: 74, y: 48, bornAt: now },
-        { x: 90, y: 44, bornAt: now + 120 }
+        { x: 74, y: 48 + S, bornAt: now },
+        { x: 90, y: 44 + S, bornAt: now + 120 }
       );
     }
   }, [interaction]);
-
-  useEffect(() => {
-    return () => {
-      if (happyTimerRef.current) window.clearTimeout(happyTimerRef.current);
-    };
-  }, []);
 
   const activeSpeech = interaction?.speech ?? touchSpeech ?? speech;
 
@@ -219,59 +210,62 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         !hasActiveInteraction &&
         ((weekData.stage === 4 && scene === 'idle') || scene === 'bubbles');
 
-      // 1) 4~40주 매주 1개씩 누적 업그레이드되는 16비트 픽셀 방
+      // 1) 4~40주 매주 1개씩 누적 업그레이드되는 16비트 픽셀 방 (160x144)
       drawPixelRoom(ctx, weekData.week, weekData.stage, t, isNight);
 
-      // 왼쪽 벽 성장 눈금표
+      // 왼쪽 벽 성장 눈금표 (말풍선 아래 벽면)
       const growthRatio = Math.max(0.08, Math.min(1, (weekData.week - 4) / 36));
       ctx.fillStyle = '#361F17';
-      ctx.fillRect(5, 22, 6, 36);
+      ctx.fillRect(5, 22 + WALL_S, 6, 36);
       ctx.fillStyle = '#FFF7E6';
-      ctx.fillRect(6, 23, 4, 34);
+      ctx.fillRect(6, 23 + WALL_S, 4, 34);
       const fillH = Math.max(3, Math.round(growthRatio * 32));
       ctx.fillStyle = '#FF7E72';
-      ctx.fillRect(7, 56 - fillH, 2, fillH);
+      ctx.fillRect(7, 56 + WALL_S - fillH, 2, fillH);
       ctx.fillStyle = '#C9B190';
-      for (let gy = 27; gy <= 52; gy += 6) {
+      for (let gy = 27 + WALL_S; gy <= 52 + WALL_S; gy += 6) {
         ctx.fillRect(6, gy, 2, 1);
       }
 
-      // BGM 켜져 있을 때 방 상단에 잔잔히 떠다니는 도트 음표!
+      // BGM 켜져 있을 때 말풍선 아래 좌우에 잔잔히 떠다니는 도트 음표!
       if (bgmPlaying) {
         const ny = Math.round(Math.sin(t * 2.4) * 3);
-        drawSprite(ctx, PROP_NOTE, 16, 13 + ny, BASE_PALETTE);
-        drawSprite(ctx, PROP_NOTE, 138, 16 - ny, BASE_PALETTE);
+        drawSprite(ctx, PROP_NOTE, 14, 16 + WALL_S + ny, BASE_PALETTE);
+        drawSprite(ctx, PROP_NOTE, 140, 18 + WALL_S - ny, BASE_PALETTE);
       }
 
       // 4단계 수영장에서 증상 또는 교감 놀이 중일 때 목재 부유 데크!
       if (weekData.stage === 4 && !isSwimPose) {
         ctx.fillStyle = '#361F17';
-        ctx.fillRect(22, 81, 116, 13);
+        ctx.fillRect(22, 81 + S, 116, 13);
         ctx.fillStyle = '#D9A773';
-        ctx.fillRect(23, 82, 114, 9);
+        ctx.fillRect(23, 82 + S, 114, 9);
         ctx.fillStyle = '#B88452';
-        ctx.fillRect(23, 89, 114, 2);
+        ctx.fillRect(23, 89 + S, 114, 2);
         ctx.fillStyle = '#FFF2D6';
-        ctx.fillRect(25, 83, 110, 1);
+        ctx.fillRect(25, 83 + S, 110, 1);
       }
 
       if (scene === 'bubbles' && weekData.stage !== 4 && !hasActiveInteraction) {
         ctx.fillStyle = '#52B8B0';
-        ctx.fillRect(26, 76, 108, 22);
+        ctx.fillRect(26, 76 + S, 108, 22);
         ctx.fillStyle = '#7CE6DA';
-        ctx.fillRect(28, 78, 104, 18);
+        ctx.fillRect(28, 78 + S, 104, 18);
         const ws = Math.floor(t * 8) % 12;
         ctx.fillStyle = '#C9FAF3';
         for (let wx = 32; wx < 126; wx += 14) {
-          ctx.fillRect(wx + (ws % 6), 83, 5, 1);
+          ctx.fillRect(wx + (ws % 6), 83 + S, 5, 1);
         }
       }
 
       const isTapHappy = now < st.happyUntil;
       const blink = t % 3.4 > 3.22;
       const growth = getIntegerGrowthMetrics(weekData.stage);
-      const footY = isSwimPose ? 91 : 88;
+      const footY = isSwimPose ? 91 + S : 88 + S; // 127 / 124
       const by = footY - (35 + growth.torsoExtraH + growth.legExtraH);
+
+      // 말풍선 꼬리가 실시간으로 복쮸를 가리키기 위한 현재 X 추적
+      let currentBabyX = 64;
 
       // ===== [교감 모드 우선 연출: 쓰다듬기 / 간식 먹방 / 까꿍 / 태담] =====
       if (interaction) {
@@ -282,6 +276,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           // 🙈 까꿍 놀이 (0~1.05초: 이불 뒤 쏙 숨기 -> 1.05초~: 폴짝 튀어나오기!)
           const hiding = interElapsed < 1.05;
           const bx = 64;
+          currentBabyX = bx;
           const popHop = hiding
             ? 14
             : -Math.round(Math.abs(Math.sin((interElapsed - 1.05) * 9)) * 7);
@@ -307,22 +302,22 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           if (hiding) {
             const wiggle = Math.round(Math.sin(t * 14) * 1);
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(54 + wiggle, 58, 52, 30);
+            ctx.fillRect(54 + wiggle, 58 + S, 52, 30);
             ctx.fillStyle = '#FF9E8A';
-            ctx.fillRect(55 + wiggle, 59, 50, 28);
+            ctx.fillRect(55 + wiggle, 59 + S, 50, 28);
             ctx.fillStyle = '#FFF5D6';
-            ctx.fillRect(55 + wiggle, 65, 50, 5);
-            ctx.fillRect(55 + wiggle, 76, 50, 5);
-            drawSprite(ctx, PROP_QUESTION, 76, 44, BASE_PALETTE);
+            ctx.fillRect(55 + wiggle, 65 + S, 50, 5);
+            ctx.fillRect(55 + wiggle, 76 + S, 50, 5);
+            drawSprite(ctx, PROP_QUESTION, 76, 44 + S, BASE_PALETTE);
           } else {
             // 짠! 이불이 바닥으로 내려가고 별·하트 폭죽!
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(54, 80, 52, 9);
+            ctx.fillRect(54, 80 + S, 52, 9);
             ctx.fillStyle = '#FF9E8A';
-            ctx.fillRect(55, 81, 50, 7);
-            drawSprite(ctx, PROP_STAR, 44, 42, BASE_PALETTE);
-            drawSprite(ctx, PROP_STAR, 108, 42, BASE_PALETTE);
-            drawSprite(ctx, PROP_HEART, 76, 26, BASE_PALETTE);
+            ctx.fillRect(55, 81 + S, 50, 7);
+            drawSprite(ctx, PROP_STAR, 44, 42 + S, BASE_PALETTE);
+            drawSprite(ctx, PROP_STAR, 108, 42 + S, BASE_PALETTE);
+            drawSprite(ctx, PROP_HEART, 76, 26 + S, BASE_PALETTE);
           }
         } else if (interaction.kind === 'snack') {
           // 🍓 간식 주기 (0~0.45s: 떨어짐 -> 0.45~1.25s: 달려감 -> 1.25~2.3s: 냠냠 -> 2.3s~: 만세!)
@@ -332,11 +327,11 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           let pose: BabyPose = 'idle';
           let mood: BabyMood = 'happy';
           let showSnack = true;
-          let snackY = 78;
+          let snackY = 78 + S;
 
           if (interElapsed < 0.45) {
             const p = interElapsed / 0.45;
-            snackY = Math.round(20 + p * p * 58);
+            snackY = Math.round(20 + S + p * p * 58);
             pose = 'idle';
             mood = 'normal';
           } else if (interElapsed < 1.25) {
@@ -350,9 +345,15 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             mood = 'happy';
             // 먹는 중 간식이 톡톡 흔들리다 후반에 쏙 사라짐!
             showSnack = interElapsed < 1.95;
-            snackY = 77 + (Math.floor(t * 10) % 2);
+            snackY = 77 + S + (Math.floor(t * 10) % 2);
             // 냠냠 하트/별 부스러기
-            drawSprite(ctx, PROP_STAR, 98, 62 - Math.round(((interElapsed - 1.25) * 14) % 10), BASE_PALETTE);
+            drawSprite(
+              ctx,
+              PROP_STAR,
+              98,
+              62 + S - Math.round(((interElapsed - 1.25) * 14) % 10),
+              BASE_PALETTE
+            );
           } else {
             bx = 76;
             pose = 'happy';
@@ -360,6 +361,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             showSnack = false;
             drawSprite(ctx, PROP_HEART, bx + 13, by - 14, BASE_PALETTE);
           }
+          currentBabyX = bx;
 
           ctx.fillStyle = 'rgba(54, 31, 23, 0.24)';
           ctx.fillRect(bx + 16 - Math.round(growth.shadowW / 2), footY - 1, growth.shadowW, 3);
@@ -372,6 +374,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         } else if (interaction.kind === 'pet') {
           // ✋ 쓰다듬기: 머리 위 손길이 살랑살랑 + 하트 퐁퐁!
           const bx = 64;
+          currentBabyX = bx;
           const wiggleY = Math.floor(t * 6) % 2 === 0 ? 0 : -1;
           ctx.fillStyle = 'rgba(54, 31, 23, 0.24)';
           ctx.fillRect(bx + 16 - Math.round(growth.shadowW / 2), footY - 1, growth.shadowW, 3);
@@ -386,6 +389,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         } else {
           // 💬 태담 말 걸기: 복쮸가 정면에서 반갑게 반응!
           const bx = 64;
+          currentBabyX = bx;
           const hop = interElapsed < 1.2 ? -Math.round(Math.abs(Math.sin(t * 10)) * 4) : 0;
           const talkPose: BabyPose = iMood === 'happy' ? 'happy' : 'idle';
           ctx.fillStyle = 'rgba(54, 31, 23, 0.24)';
@@ -398,6 +402,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         // ===== [A] 튜브 수영 포즈 =====
         const mood = getMoodForScene(scene, isTapHappy);
         const bx = 64 + Math.round(Math.sin(t * 1.4) * 14);
+        currentBabyX = bx;
         const hopY = isTapHappy ? -Math.round(Math.abs(Math.sin(t * 12)) * 6) : 0;
         const swimFootY = footY + Math.round(Math.sin(t * 3.2) * 2) + hopY;
         const flipX = Math.cos(t * 1.4) < 0;
@@ -407,7 +412,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         for (let i = 0; i < 6; i++) {
           const prog = (t * 0.75 + i * 0.17) % 1;
           const bubX = bx - 2 + i * 7;
-          const bubY = Math.round(62 - prog * 28);
+          const bubY = Math.round(62 + S - prog * 28);
           ctx.fillStyle = '#4A96BD';
           ctx.fillRect(bubX, bubY, 3, 3);
           ctx.fillStyle = '#FFFFFF';
@@ -421,30 +426,31 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
       } else if (scene === 'sleep') {
         // ===== [B] 중·후기 '졸음 폭탄' 꿀잠 낮잠 =====
         const bx = 58;
+        currentBabyX = bx;
         ctx.fillStyle = 'rgba(54, 31, 23, 0.22)';
         ctx.fillRect(bx + 1, footY - 2, 30, 4);
         drawHiResBaby(ctx, bx, footY, weekData.stage, scene, 'sleep', 'sleepy', true, false);
 
         const zOff = Math.floor(t * 4) % 9;
         ctx.fillStyle = '#361F17';
-        ctx.fillRect(68, 52 - zOff, 5, 1);
-        ctx.fillRect(71, 53 - zOff, 1, 1);
-        ctx.fillRect(70, 54 - zOff, 1, 1);
-        ctx.fillRect(68, 55 - zOff, 5, 1);
+        ctx.fillRect(68, 52 + S - zOff, 5, 1);
+        ctx.fillRect(71, 53 + S - zOff, 1, 1);
+        ctx.fillRect(70, 54 + S - zOff, 1, 1);
+        ctx.fillRect(68, 55 + S - zOff, 5, 1);
         ctx.fillStyle = '#F7C63E';
-        ctx.fillRect(77, 44 - zOff, 4, 1);
-        ctx.fillRect(79, 45 - zOff, 1, 1);
-        ctx.fillRect(77, 46 - zOff, 4, 1);
+        ctx.fillRect(77, 44 + S - zOff, 4, 1);
+        ctx.fillRect(79, 45 + S - zOff, 1, 1);
+        ctx.fillRect(77, 46 + S - zOff, 4, 1);
 
         const chargeBar = Math.floor(t * 2.5) % 4;
         ctx.fillStyle = '#361F17';
-        ctx.fillRect(102, 54, 16, 24);
-        ctx.fillRect(107, 51, 6, 3);
+        ctx.fillRect(102, 54 + S, 16, 24);
+        ctx.fillRect(107, 51 + S, 6, 3);
         ctx.fillStyle = '#FFF8EA';
-        ctx.fillRect(104, 56, 12, 20);
+        ctx.fillRect(104, 56 + S, 12, 20);
         for (let b = 0; b < 3; b++) {
           ctx.fillStyle = b <= chargeBar ? '#66D1B0' : '#E6D5B8';
-          ctx.fillRect(106, 69 - b * 6, 8, 4);
+          ctx.fillRect(106, 69 + S - b * 6, 8, 4);
         }
       } else {
         // ===== [C] 일반 산책 & 24종 증상 연출 =====
@@ -482,17 +488,18 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         } else {
           bx = 64;
         }
+        currentBabyX = bx;
 
         // 배경 레이어 소품
         switch (scene) {
           case 'battery': {
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(34, 78, 92, 4);
+            ctx.fillRect(34, 78 + S, 92, 4);
             ctx.fillStyle = '#C98E14';
-            ctx.fillRect(34, 79, 92, 2);
+            ctx.fillRect(34, 79 + S, 92, 2);
             const sparkX = 36 + (Math.floor(t * 48) % 84);
             ctx.fillStyle = '#FFF5B3';
-            ctx.fillRect(sparkX, 79, 6, 2);
+            ctx.fillRect(sparkX, 79 + S, 6, 2);
             break;
           }
           case 'paint': {
@@ -503,7 +510,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
               for (let a = 0; a <= 24; a++) {
                 const ang = (a / 24) * Math.PI;
                 const px = Math.round(80 + Math.cos(ang) * rad);
-                const py = Math.round(62 - Math.sin(ang) * (rad * 0.72));
+                const py = Math.round(62 + S - Math.sin(ang) * (rad * 0.72));
                 ctx.fillRect(px, py, 2, 2);
               }
             });
@@ -511,42 +518,42 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           }
           case 'breathe': {
             const rad = 20 + Math.round(Math.sin(t * 1.6) * 5);
-            drawPixelCircle(ctx, 80, 62, rad, '#66D1B0');
-            drawPixelCircle(ctx, 80, 62, rad - 3, '#B3F5DF');
+            drawPixelCircle(ctx, 80, 62 + S, rad, '#66D1B0');
+            drawPixelCircle(ctx, 80, 62 + S, rad - 3, '#B3F5DF');
             break;
           }
           case 'bloodBoost': {
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(28, 38, 104, 6);
+            ctx.fillRect(28, 38 + S, 104, 6);
             ctx.fillStyle = '#FF7E72';
-            ctx.fillRect(29, 39, 102, 4);
+            ctx.fillRect(29, 39 + S, 102, 4);
             const shift = Math.floor(t * 36) % 92;
             ctx.fillStyle = '#FFF5B3';
-            ctx.fillRect(32 + shift, 40, 8, 2);
-            ctx.fillRect(32 + ((shift + 46) % 92), 40, 8, 2);
+            ctx.fillRect(32 + shift, 40 + S, 8, 2);
+            ctx.fillRect(32 + ((shift + 46) % 92), 40 + S, 8, 2);
             break;
           }
           case 'ramShare': {
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(108, 28, 28, 22);
+            ctx.fillRect(108, 28 + S, 28, 22);
             ctx.fillStyle = '#4A96BD';
-            ctx.fillRect(109, 29, 26, 20);
+            ctx.fillRect(109, 29 + S, 26, 20);
             ctx.fillStyle = '#FFF8EA';
-            ctx.fillRect(113, 34, 18, 1);
-            ctx.fillRect(113, 39, 12, 1);
-            ctx.fillRect(113, 44, 15, 1);
+            ctx.fillRect(113, 34 + S, 18, 1);
+            ctx.fillRect(113, 39 + S, 12, 1);
+            ctx.fillRect(113, 44 + S, 15, 1);
             const dOff = Math.floor(t * 20) % 24;
             ctx.fillStyle = '#66D1B0';
-            ctx.fillRect(82 + dOff, 37, 4, 4);
+            ctx.fillRect(82 + dOff, 37 + S, 4, 4);
             break;
           }
           case 'wallpaper': {
             const paintH = 14 + Math.round((Math.sin(t * 4) * 0.5 + 0.5) * 26);
             ctx.fillStyle = '#B3F5DF';
-            ctx.fillRect(106, 26, 18, paintH);
+            ctx.fillRect(106, 26 + S, 18, paintH);
             ctx.fillStyle = '#FFF5B3';
-            ctx.fillRect(111, 31, 2, 2);
-            if (paintH > 22) ctx.fillRect(118, 42, 2, 2);
+            ctx.fillRect(111, 31 + S, 2, 2);
+            if (paintH > 22) ctx.fillRect(118, 42 + S, 2, 2);
             break;
           }
           default:
@@ -597,49 +604,49 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           case 'battery': {
             const drainPhase = Math.floor(t * 3) % 3;
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(18, 54, 18, 28);
-            ctx.fillRect(23, 51, 8, 3);
+            ctx.fillRect(18, 54 + S, 18, 28);
+            ctx.fillRect(23, 51 + S, 8, 3);
             ctx.fillStyle = '#FFF8EA';
-            ctx.fillRect(20, 56, 14, 24);
+            ctx.fillRect(20, 56 + S, 14, 24);
             for (let bar = 0; bar < 3; bar++) {
               ctx.fillStyle = bar <= 2 - drainPhase ? '#F7C63E' : '#E6D5B8';
-              ctx.fillRect(22, 73 - bar * 7, 10, 5);
+              ctx.fillRect(22, 73 + S - bar * 7, 10, 5);
             }
             ctx.fillStyle = '#F7C63E';
-            ctx.fillRect(27, 42, 3, 2);
-            ctx.fillRect(25, 44, 4, 2);
-            ctx.fillRect(27, 46, 3, 2);
+            ctx.fillRect(27, 42 + S, 3, 2);
+            ctx.fillRect(25, 44 + S, 4, 2);
+            ctx.fillRect(27, 46 + S, 3, 2);
 
             const leverTilt = Math.floor(t * 4.5) % 2 === 0 ? -2 : 2;
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(92, 73, 12, 14);
+            ctx.fillRect(92, 73 + S, 12, 14);
             ctx.fillStyle = '#847B72';
-            ctx.fillRect(93, 74, 10, 12);
+            ctx.fillRect(93, 74 + S, 10, 12);
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(97 + leverTilt, 66, 2, 7);
+            ctx.fillRect(97 + leverTilt, 66 + S, 2, 7);
             ctx.fillStyle = '#FF7E72';
-            ctx.fillRect(96 + leverTilt, 64, 4, 3);
+            ctx.fillRect(96 + leverTilt, 64 + S, 4, 3);
 
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(130, 26, 12, 62);
+            ctx.fillRect(130, 26 + S, 12, 62);
             ctx.fillStyle = '#F7C63E';
-            ctx.fillRect(131, 27, 10, 60);
-            for (let ty = 32; ty < 82; ty += 10) {
+            ctx.fillRect(131, 27 + S, 10, 60);
+            for (let ty = 32 + S; ty < 82 + S; ty += 10) {
               ctx.fillStyle = '#361F17';
               ctx.fillRect(133, ty, 6, 5);
               ctx.fillStyle = '#D19110';
               ctx.fillRect(134, ty + 1, 4, 3);
             }
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(100, 22, 46, 7);
+            ctx.fillRect(100, 22 + S, 46, 7);
             ctx.fillStyle = '#F7C63E';
-            ctx.fillRect(101, 23, 44, 5);
+            ctx.fillRect(101, 23 + S, 44, 5);
             ctx.fillStyle = '#FFF5B3';
-            ctx.fillRect(102, 23, 42, 1);
+            ctx.fillRect(102, 23 + S, 42, 1);
 
-            const liftY = 38 + Math.round(Math.sin(t * 3.2) * 8);
+            const liftY = 38 + S + Math.round(Math.sin(t * 3.2) * 8);
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(112, 29, 2, liftY - 29);
+            ctx.fillRect(112, 29 + S, 2, liftY - (29 + S));
             ctx.fillRect(105, liftY, 16, 9);
             ctx.fillStyle = '#FF7E72';
             ctx.fillRect(106, liftY + 1, 14, 7);
@@ -647,7 +654,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             ctx.fillRect(111, liftY + 3, 4, 3);
 
             if (Math.floor(t * 5) % 2 === 0) {
-              drawSprite(ctx, PROP_STAR, 102, 13, BASE_PALETTE);
+              drawSprite(ctx, PROP_STAR, 102, 13 + S, BASE_PALETTE);
             }
             break;
           }
@@ -662,30 +669,30 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
               drawSprite(ctx, PROP_HAMMER_UP, bx + 26, activeBy + 9, BASE_PALETTE);
             }
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(107 + shakeX, 68, 17, 19);
+            ctx.fillRect(107 + shakeX, 68 + S, 17, 19);
             ctx.fillStyle = '#E68369';
-            ctx.fillRect(108 + shakeX, 69, 15, 8);
-            ctx.fillRect(108 + shakeX, 78, 15, 8);
+            ctx.fillRect(108 + shakeX, 69 + S, 15, 8);
+            ctx.fillRect(108 + shakeX, 78 + S, 15, 8);
             break;
           }
           case 'bricks': {
             const cartX = bx + 30;
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(cartX - 4, 76, 5, 2);
-            ctx.fillRect(cartX, 74, 22, 10);
+            ctx.fillRect(cartX - 4, 76 + S, 5, 2);
+            ctx.fillRect(cartX, 74 + S, 22, 10);
             ctx.fillStyle = '#F7C63E';
-            ctx.fillRect(cartX + 1, 75, 20, 7);
+            ctx.fillRect(cartX + 1, 75 + S, 20, 7);
             ctx.fillStyle = '#E68369';
-            ctx.fillRect(cartX + 3, 69, 8, 5);
-            ctx.fillRect(cartX + 12, 69, 8, 5);
-            ctx.fillRect(cartX + 7, 64, 8, 5);
+            ctx.fillRect(cartX + 3, 69 + S, 8, 5);
+            ctx.fillRect(cartX + 12, 69 + S, 8, 5);
+            ctx.fillRect(cartX + 7, 64 + S, 8, 5);
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(cartX + 3, 83, 4, 3);
-            ctx.fillRect(cartX + 15, 83, 4, 3);
+            ctx.fillRect(cartX + 3, 83 + S, 4, 3);
+            ctx.fillRect(cartX + 15, 83 + S, 4, 3);
 
-            const liftY = 24 + Math.round(Math.sin(t * 2.5) * 6);
+            const liftY = 24 + S + Math.round(Math.sin(t * 2.5) * 6);
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(118, 10, 1, liftY - 10);
+            ctx.fillRect(118, 6, 1, liftY - 6);
             ctx.fillRect(112, liftY, 13, 7);
             ctx.fillStyle = '#FF8E9B';
             ctx.fillRect(113, liftY + 1, 11, 5);
@@ -694,15 +701,15 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           case 'inspector': {
             const shake = Math.floor(t * 6) % 2;
             drawSprite(ctx, PROP_NO_SIGN, bx + 26, activeBy + 14 + shake, BASE_PALETTE);
-            drawSprite(ctx, PROP_LEMON, 34, 56 + Math.round(Math.sin(t * 3) * 2), BASE_PALETTE);
+            drawSprite(ctx, PROP_LEMON, 34, 56 + S + Math.round(Math.sin(t * 3) * 2), BASE_PALETTE);
             const cloudX = 116 + Math.round(Math.sin(t * 4) * 3);
             ctx.fillStyle = '#77BF7C';
-            ctx.fillRect(cloudX, 50, 12, 5);
-            ctx.fillRect(cloudX + 2, 47, 8, 3);
+            ctx.fillRect(cloudX, 50 + S, 12, 5);
+            ctx.fillRect(cloudX + 2, 47 + S, 8, 3);
             const wv = Math.floor(t * 6) % 2;
             ctx.fillStyle = '#5CA161';
-            ctx.fillRect(cloudX + 3 + wv, 43, 1, 3);
-            ctx.fillRect(cloudX + 8 - wv, 42, 1, 4);
+            ctx.fillRect(cloudX + 3 + wv, 43 + S, 1, 3);
+            ctx.fillRect(cloudX + 8 - wv, 42 + S, 1, 4);
             break;
           }
           case 'radar': {
@@ -732,18 +739,18 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             const hitting = Math.floor(t * 4.5) % 2 === 1;
             drawSprite(ctx, PROP_WRENCH, bx + 27, activeBy + (hitting ? 16 : 10), BASE_PALETTE);
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(112, 48, 22, 6);
-            ctx.fillRect(112, 48, 6, 12);
+            ctx.fillRect(112, 48 + S, 22, 6);
+            ctx.fillRect(112, 48 + S, 6, 12);
             ctx.fillStyle = '#66D1B0';
-            ctx.fillRect(113, 49, 20, 4);
-            ctx.fillRect(113, 49, 4, 10);
+            ctx.fillRect(113, 49 + S, 20, 4);
+            ctx.fillRect(113, 49 + S, 4, 10);
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(108, 76, 14, 11);
+            ctx.fillRect(108, 76 + S, 14, 11);
             ctx.fillStyle = '#7AC7E8';
-            ctx.fillRect(109, 77, 12, 9);
+            ctx.fillRect(109, 77 + S, 12, 9);
             ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(110, 78, 10, 2);
-            const dropY = 61 + (Math.floor(t * 20) % 14);
+            ctx.fillRect(110, 78 + S, 10, 2);
+            const dropY = 61 + S + (Math.floor(t * 20) % 14);
             ctx.fillStyle = '#4A96BD';
             ctx.fillRect(114, dropY, 3, 4);
             ctx.fillStyle = '#FFFFFF';
@@ -751,22 +758,22 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             break;
           }
           case 'boiler': {
-            drawSprite(ctx, PROP_HEATER, 30, 78, BASE_PALETTE);
-            drawSprite(ctx, PROP_THERMOMETER, 112, 58, BASE_PALETTE);
+            drawSprite(ctx, PROP_HEATER, 30, 78 + S, BASE_PALETTE);
+            drawSprite(ctx, PROP_THERMOMETER, 112, 58 + S, BASE_PALETTE);
             if (Math.floor(t * 6) % 2 === 0) {
               ctx.fillStyle = '#FFF5B3';
-              ctx.fillRect(34, 81, 4, 2);
+              ctx.fillRect(34, 81 + S, 4, 2);
             }
             const steam = Math.floor(t * 7) % 12;
             ctx.fillStyle = '#FFF8EA';
-            ctx.fillRect(32, 74 - steam, 3, 3);
-            ctx.fillRect(38, 70 - steam, 2, 2);
-            ctx.fillRect(106, 62 - steam, 2, 2);
+            ctx.fillRect(32, 74 + S - steam, 3, 3);
+            ctx.fillRect(38, 70 + S - steam, 2, 2);
+            ctx.fillRect(106, 62 + S - steam, 2, 2);
             break;
           }
           case 'fan': {
             const fx = 114;
-            const fy = 62;
+            const fy = 62 + S;
             const phase = Math.floor(t * 1.5) % 2;
             ctx.fillStyle = '#361F17';
             ctx.fillRect(fx, fy, 2, 25);
@@ -785,34 +792,34 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             }
             const wind = Math.floor(t * 10) % 16;
             ctx.fillStyle = '#FFF8EA';
-            ctx.fillRect(104 - wind, 58, 6, 1);
-            ctx.fillRect(100 - wind, 66, 5, 1);
+            ctx.fillRect(104 - wind, 58 + S, 6, 1);
+            ctx.fillRect(100 - wind, 66 + S, 5, 1);
             break;
           }
           case 'paint': {
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(106, 79, 10, 8);
+            ctx.fillRect(106, 79 + S, 10, 8);
             ctx.fillStyle = '#7AC7E8';
-            ctx.fillRect(107, 80, 8, 6);
+            ctx.fillRect(107, 80 + S, 8, 6);
             ctx.fillStyle = '#FF8E9B';
-            ctx.fillRect(98, 86, 10, 2);
-            drawSprite(ctx, PROP_HEART, 34, 46 + Math.round(Math.sin(t * 3) * 2), BASE_PALETTE);
-            drawSprite(ctx, PROP_HEART, 118, 48 - Math.round(Math.sin(t * 3) * 2), BASE_PALETTE);
+            ctx.fillRect(98, 86 + S, 10, 2);
+            drawSprite(ctx, PROP_HEART, 34, 46 + S + Math.round(Math.sin(t * 3) * 2), BASE_PALETTE);
+            drawSprite(ctx, PROP_HEART, 118, 48 + S - Math.round(Math.sin(t * 3) * 2), BASE_PALETTE);
             break;
           }
           case 'expandWall': {
             const push = Math.round((Math.sin(t * 4) * 0.5 + 0.5) * 4);
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(50 - push, 52, 7, 36);
+            ctx.fillRect(50 - push, 52 + S, 7, 36);
             ctx.fillStyle = '#C88E58';
-            ctx.fillRect(51 - push, 53, 5, 34);
+            ctx.fillRect(51 - push, 53 + S, 5, 34);
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(103 + push, 52, 7, 36);
+            ctx.fillRect(103 + push, 52 + S, 7, 36);
             ctx.fillStyle = '#C88E58';
-            ctx.fillRect(104 + push, 53, 5, 34);
+            ctx.fillRect(104 + push, 53 + S, 5, 34);
             ctx.fillStyle = '#F7C63E';
-            ctx.fillRect(40 - push, 68, 8, 2);
-            ctx.fillRect(112 + push, 68, 8, 2);
+            ctx.fillRect(40 - push, 68 + S, 8, 2);
+            ctx.fillRect(112 + push, 68 + S, 8, 2);
             if (Math.floor(t * 4) % 2 === 0) {
               ctx.fillStyle = '#7AC7E8';
               ctx.fillRect(bx + 27, activeBy + 8, 2, 3);
@@ -821,35 +828,35 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           }
           case 'feast': {
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(100, 74, 24, 14);
+            ctx.fillRect(100, 74 + S, 24, 14);
             ctx.fillStyle = '#C88E58';
-            ctx.fillRect(101, 75, 22, 4);
+            ctx.fillRect(101, 75 + S, 22, 4);
             ctx.fillStyle = '#996438';
-            ctx.fillRect(103, 79, 3, 8);
-            ctx.fillRect(118, 79, 3, 8);
-            drawSprite(ctx, PROP_DONUT, 102, 67, BASE_PALETTE);
-            drawSprite(ctx, PROP_STAR, 38, 52 + Math.round(Math.sin(t * 3.5) * 2), BASE_PALETTE);
+            ctx.fillRect(103, 79 + S, 3, 8);
+            ctx.fillRect(118, 79 + S, 3, 8);
+            drawSprite(ctx, PROP_DONUT, 102, 67 + S, BASE_PALETTE);
+            drawSprite(ctx, PROP_STAR, 38, 52 + S + Math.round(Math.sin(t * 3.5) * 2), BASE_PALETTE);
             break;
           }
           case 'bloodBoost': {
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(106, 74, 14, 13);
+            ctx.fillRect(106, 74 + S, 14, 13);
             ctx.fillStyle = '#FFF8EA';
-            ctx.fillRect(107, 75, 12, 11);
+            ctx.fillRect(107, 75 + S, 12, 11);
             ctx.fillStyle = '#7AC7E8';
-            ctx.fillRect(109, 78, 8, 5);
+            ctx.fillRect(109, 78 + S, 8, 5);
             const mist = Math.floor(t * 8) % 10;
             ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(112, 70 - mist, 2, 2);
-            ctx.fillRect(114, 66 - mist, 2, 2);
+            ctx.fillRect(112, 70 + S - mist, 2, 2);
+            ctx.fillRect(114, 66 + S - mist, 2, 2);
             break;
           }
           case 'elevator': {
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(108, 34, 18, 52);
+            ctx.fillRect(108, 34 + S, 18, 52);
             ctx.fillStyle = '#E8D9BE';
-            ctx.fillRect(110, 36, 14, 48);
-            const elevY = 58 + Math.round(Math.sin(t * 2.2) * 14);
+            ctx.fillRect(110, 36 + S, 14, 48);
+            const elevY = 58 + S + Math.round(Math.sin(t * 2.2) * 14);
             ctx.fillStyle = '#361F17';
             ctx.fillRect(111, elevY, 12, 12);
             ctx.fillStyle = '#FF7E72';
@@ -867,7 +874,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             break;
           }
           case 'wallpaper': {
-            const ry = 40 + Math.round((Math.sin(t * 4.5) * 0.5 + 0.5) * 16);
+            const ry = 40 + S + Math.round((Math.sin(t * 4.5) * 0.5 + 0.5) * 16);
             ctx.fillStyle = '#361F17';
             ctx.fillRect(107, ry, 16, 6);
             ctx.fillStyle = '#66D1B0';
@@ -881,11 +888,11 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             const kicking = Math.floor(t * 4) % 2 === 0;
             const knock = kicking ? 2 : 0;
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(102 + knock, 68, 12, 18);
+            ctx.fillRect(102 + knock, 68 + S, 12, 18);
             ctx.fillStyle = '#FF8E9B';
-            ctx.fillRect(103 + knock, 69, 10, 16);
+            ctx.fillRect(103 + knock, 69 + S, 10, 16);
             ctx.fillStyle = '#FFF8EA';
-            ctx.fillRect(105 + knock, 72, 6, 10);
+            ctx.fillRect(105 + knock, 72 + S, 6, 10);
             if (kicking) {
               drawSprite(ctx, PROP_STAR, bx + 31, activeBy + 18, BASE_PALETTE);
               drawSprite(ctx, PROP_STAR, bx + 38, activeBy + 10, BASE_PALETTE);
@@ -895,11 +902,11 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           case 'boxes': {
             const stackX = weekData.stage === 6 ? 92 : 104;
             const wiggle = Math.floor(t * 3) % 2;
-            drawSprite(ctx, PROP_BOX, stackX, 78, BASE_PALETTE);
-            drawSprite(ctx, PROP_BOX, stackX + 1, 70, BASE_PALETTE);
-            drawSprite(ctx, PROP_BOX, stackX - 1, 62, BASE_PALETTE);
-            drawSprite(ctx, PROP_BOX, stackX + wiggle, 54, BASE_PALETTE);
-            drawSprite(ctx, PROP_BOX, 34, 78, BASE_PALETTE);
+            drawSprite(ctx, PROP_BOX, stackX, 78 + S, BASE_PALETTE);
+            drawSprite(ctx, PROP_BOX, stackX + 1, 70 + S, BASE_PALETTE);
+            drawSprite(ctx, PROP_BOX, stackX - 1, 62 + S, BASE_PALETTE);
+            drawSprite(ctx, PROP_BOX, stackX + wiggle, 54 + S, BASE_PALETTE);
+            drawSprite(ctx, PROP_BOX, 34, 78 + S, BASE_PALETTE);
             break;
           }
           case 'breathe': {
@@ -913,48 +920,48 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             const hitting = Math.floor(t * 4.5) % 2 === 1;
             drawSprite(ctx, PROP_OILCAN, bx + 26, activeBy + (hitting ? 17 : 14), BASE_PALETTE);
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(112, 46, 8, 40);
+            ctx.fillRect(112, 46 + S, 8, 40);
             ctx.fillStyle = '#C88E58';
-            ctx.fillRect(113, 47, 6, 38);
+            ctx.fillRect(113, 47 + S, 6, 38);
             ctx.fillStyle = '#F7C63E';
-            ctx.fillRect(111, 66, 4, 5);
+            ctx.fillRect(111, 66 + S, 4, 5);
             const drop = Math.floor(t * 12) % 10;
             ctx.fillStyle = '#F7C63E';
-            ctx.fillRect(109, 64 + drop, 2, 3);
+            ctx.fillRect(109, 64 + S + drop, 2, 3);
             break;
           }
           case 'massage': {
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(106, 68, 14, 19);
+            ctx.fillRect(106, 68 + S, 14, 19);
             ctx.fillStyle = '#847B72';
-            ctx.fillRect(107, 69, 12, 17);
-            drawSprite(ctx, PROP_SIREN, 108, 61, BASE_PALETTE);
+            ctx.fillRect(107, 69 + S, 12, 17);
+            drawSprite(ctx, PROP_SIREN, 108, 61 + S, BASE_PALETTE);
             if (Math.floor(t * 6) % 2 === 0) {
               ctx.fillStyle = 'rgba(255, 126, 114, 0.38)';
-              ctx.fillRect(104, 57, 18, 12);
+              ctx.fillRect(104, 57 + S, 18, 12);
             }
             break;
           }
           case 'nightGym': {
             const noteY = Math.round(Math.sin(t * 4) * 3);
-            drawSprite(ctx, PROP_NOTE, 34, 42 + noteY, BASE_PALETTE);
-            drawSprite(ctx, PROP_NOTE, 116, 44 - noteY, BASE_PALETTE);
+            drawSprite(ctx, PROP_NOTE, 34, 42 + S + noteY, BASE_PALETTE);
+            drawSprite(ctx, PROP_NOTE, 116, 44 + S - noteY, BASE_PALETTE);
             break;
           }
           case 'rehearsal': {
             if (weekData.stage !== 6) {
-              drawSprite(ctx, PROP_SUITCASE, 104, 76, BASE_PALETTE);
+              drawSprite(ctx, PROP_SUITCASE, 104, 76 + S, BASE_PALETTE);
             }
-            drawSprite(ctx, PROP_CLOCK, 36, 54 + Math.round(Math.sin(t * 3) * 2), BASE_PALETTE);
+            drawSprite(ctx, PROP_CLOCK, 36, 54 + S + Math.round(Math.sin(t * 3) * 2), BASE_PALETTE);
             const sig = Math.floor(t * 3) % 3;
             ctx.fillStyle = '#361F17';
-            ctx.fillRect(108, 42, 8, 20);
+            ctx.fillRect(108, 42 + S, 8, 20);
             ctx.fillStyle = sig === 0 ? '#FF7E72' : '#5C554E';
-            ctx.fillRect(110, 44, 4, 4);
+            ctx.fillRect(110, 44 + S, 4, 4);
             ctx.fillStyle = sig === 1 ? '#F7C63E' : '#5C554E';
-            ctx.fillRect(110, 50, 4, 4);
+            ctx.fillRect(110, 50 + S, 4, 4);
             ctx.fillStyle = sig === 2 ? '#66D1B0' : '#5C554E';
-            ctx.fillRect(110, 56, 4, 4);
+            ctx.fillRect(110, 56 + S, 4, 4);
             break;
           }
           case 'seated': {
@@ -969,6 +976,12 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           default:
             break;
         }
+      }
+
+      // 말풍선 꼬리가 복쮸 가로 위치를 부드럽게 추적!
+      if (bubbleTailRef.current) {
+        const pct = Math.max(14, Math.min(86, ((currentBabyX + 16) / PIXEL_W) * 100));
+        bubbleTailRef.current.style.left = `${pct.toFixed(1)}%`;
       }
 
       // 4) 탭 / 쓰다듬기 시 떠오르는 도트 하트들
@@ -987,12 +1000,6 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
     const now = performance.now();
     animStateRef.current.happyUntil = now + 1300;
     animStateRef.current.hearts.push({ x: px, y: py, bornAt: now });
-    setTapHappyFlag(true);
-    if (happyTimerRef.current) window.clearTimeout(happyTimerRef.current);
-    happyTimerRef.current = window.setTimeout(() => {
-      setTapHappyFlag(false);
-      happyTimerRef.current = null;
-    }, 1300);
 
     const pool = TOUCH_SPEECHES_BY_STAGE[weekData.stage];
     const picked = pool[Math.floor(Math.random() * pool.length)];
@@ -1042,12 +1049,6 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
     }
   };
 
-  const currentMood: BabyMood = interaction
-    ? interaction.mood ?? 'happy'
-    : getMoodForScene(scene, tapHappyFlag);
-
-  const portraitScene: DoodleScene = interaction ? 'idle' : scene;
-
   return (
     <div className="pixel-stage-frame">
       <div className="pixel-hud-bar">
@@ -1071,7 +1072,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            triggerTapCheer(80, 54);
+            triggerTapCheer(80, 54 + S);
           }
         }}
       >
@@ -1082,31 +1083,29 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           className="pixel-canvas"
         />
 
-        <span className="pixel-action-tag">{annotation}</span>
-      </div>
-
-      <div className="rpg-dialog-box rpg-dialog-with-portrait">
-        <BabyPortraitCanvas
-          stage={weekData.stage}
-          scene={portraitScene}
-          mood={currentMood}
-          speechKey={`${sceneKey}-${activeSpeech}`}
-        />
-
-        <div className="rpg-dialog-body">
-          <div className="rpg-dialog-head">
-            <span className="rpg-nameplate">복쮸</span>
-            <span className="rpg-stage-label">
-              LV.{weekData.stage} {weekData.stageName}
-            </span>
+        {/* 방 안 상단에 복쮸를 향해 실시간으로 꼬리가 따라가는 픽셀 말풍선 */}
+        <div className="bokjjyu-bubble-layer" aria-live="polite">
+          <div key={activeSpeech} className="bokjjyu-bubble">
+            <p className="bokjjyu-bubble-text">
+              <span className="bokjjyu-bubble-name">복쮸</span>
+              “{activeSpeech}”
+              <span className="rpg-cursor" aria-hidden="true">
+                ▼
+              </span>
+            </p>
+            <span
+              ref={bubbleTailRef}
+              className="bokjjyu-bubble-tail"
+              aria-hidden="true"
+            />
           </div>
-          <p className="rpg-dialog-text">
-            “{activeSpeech}”
-            <span className="rpg-cursor" aria-hidden="true">
-              ▼
-            </span>
-          </p>
         </div>
+
+        {/* 방 하단 좌우 구석 컴팩트 라벨 */}
+        <span className="pixel-stage-tag">
+          LV.{weekData.stage} {weekData.stageName}
+        </span>
+        <span className="pixel-action-tag">{annotation}</span>
       </div>
     </div>
   );
