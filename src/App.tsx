@@ -22,7 +22,6 @@ import { FamilyPhotoModal } from './components/FamilyPhotoModal';
 import {
   DEFAULT_EDD_ISO,
   calculatePregnancyStatus,
-  getTrimesterLabel,
 } from './utils/pregnancy';
 import { getWeekData } from './data/weeks';
 import {
@@ -207,6 +206,15 @@ export const App: React.FC = () => {
     if (!raw) return null;
     return resolveSymptomForTrimester(raw, weekData.trimester);
   }, [activeSymptomId, weekData.trimester]);
+
+  const activeSymptomSpeech = useMemo(() => {
+    if (!activeSymptom) return null;
+    return pickVariedSpeech(
+      `symptom_${activeSymptom.id}_${weekData.trimester}`,
+      activeSymptom.speeches
+    );
+    // sceneKey가 바뀔 때마다(신호를 새로 선택할 때마다) 중복 없는 새 대사 선택!
+  }, [activeSymptom, weekData.trimester, sceneKey]);
 
   const isViewingToday = viewingWeek === status.unlockedMaxWeek;
   const displayBadge = isViewingToday
@@ -511,7 +519,7 @@ export const App: React.FC = () => {
           annotation={
             interactionTag ?? activeSymptom?.annotation ?? weekData.idleAnnotation
           }
-          speech={activeSymptom?.speech ?? weekData.idleSpeech}
+          speech={activeSymptomSpeech ?? weekData.idleSpeech}
           sceneKey={sceneKey}
           interaction={interaction}
           bgmPlaying={bgmEnabled}
@@ -597,9 +605,7 @@ export const App: React.FC = () => {
         {/* 하단 도트 게임 액션 패드 ('오늘의 신호') */}
         <section className="action-pad-section" aria-label="오늘 엄마 몸의 신호 선택">
           <div className="pad-header-row">
-            <span className="pad-title">
-              ★ 오늘의 신호 ({getTrimesterLabel(weekData.trimester)} 맞춤)
-            </span>
+            <span className="pad-title">★ 오늘의 신호</span>
             <span className="pad-hint">누르면 복쮸가 반응해요!</span>
           </div>
 

@@ -92,6 +92,7 @@ export interface SymptomOverride {
   title?: string;
   annotation?: string;
   speech?: string;
+  speeches?: string[];
   fact?: string;
   momCareTip?: string;
   dadChance?: string;
@@ -110,6 +111,7 @@ export interface SymptomData {
   title: string;
   annotation: string;
   speech: string;
+  speeches?: string[];
   fact: string;
   momCareTip: string;
   dadChance: string;
