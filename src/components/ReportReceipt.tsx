@@ -5,8 +5,6 @@ import {
   Sparkles,
   Stethoscope,
   RotateCcw,
-  BookOpen,
-  Check,
   Gift,
 } from 'lucide-react';
 import type { ResolvedSymptom } from '../data/symptoms';
@@ -15,8 +13,6 @@ import type { WeekData } from '../types';
 interface ReportReceiptProps {
   weekData: WeekData;
   activeSymptom: ResolvedSymptom | null;
-  symptomSaved?: boolean;
-  onSaveSymptomLog?: () => void;
   onOpenWeeklyGift?: () => void;
   onResetSymptom: () => void;
   onOpenSafety: () => void;
@@ -25,8 +21,6 @@ interface ReportReceiptProps {
 export const ReportReceipt: React.FC<ReportReceiptProps> = ({
   weekData,
   activeSymptom,
-  symptomSaved = false,
-  onSaveSymptomLog,
   onOpenWeeklyGift,
   onResetSymptom,
   onOpenSafety,
@@ -101,17 +95,6 @@ export const ReportReceipt: React.FC<ReportReceiptProps> = ({
           SIGNAL REPORT · {activeSymptom.emoji} {activeSymptom.shortLabel}
         </span>
         <div className="receipt-header-actions">
-          {onSaveSymptomLog && (
-            <button
-              type="button"
-              className={`save-log-btn ${symptomSaved ? 'saved' : ''}`}
-              onClick={onSaveSymptomLog}
-              disabled={symptomSaved}
-            >
-              {symptomSaved ? <Check size={12} /> : <BookOpen size={12} />}
-              {symptomSaved ? '일지 저장됨' : '일지에 남기기'}
-            </button>
-          )}
           <button type="button" className="reset-pill-btn" onClick={onResetSymptom}>
             <RotateCcw size={12} /> 방으로
           </button>

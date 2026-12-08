@@ -17,7 +17,6 @@ import { SettingsModal } from './components/SettingsModal';
 import { SafetyModal } from './components/SafetyModal';
 import { AllSymptomsModal } from './components/AllSymptomsModal';
 import { TalkModal } from './components/TalkModal';
-import { BondJournalModal } from './components/BondJournalModal';
 import { WeeklyGiftModal } from './components/WeeklyGiftModal';
 import { FamilyPhotoModal } from './components/FamilyPhotoModal';
 import {
@@ -40,14 +39,12 @@ import {
   pickVariedSpeech,
 } from './data/interactions';
 import { scannerSound } from './utils/sound';
-import type { ActiveInteraction, BondLogEntry, BondLogKind, SnackId } from './types';
+import type { ActiveInteraction, SnackId } from './types';
 
 const LS_EDD_KEY = 'bokjjyu_edd_iso_v1';
 const LS_SOUND_KEY = 'bokjjyu_sound_enabled_v1';
 const LS_LAST_WEEK_KEY = 'bokjjyu_last_seen_week_v1';
 const LS_HEARTS_KEY = 'bokjjyu_bond_hearts_v1';
-const LS_LOGS_KEY = 'bokjjyu_bond_logs_v1';
-const MAX_BOND_LOGS = 300;
 
 export const App: React.FC = () => {
   const [eddIso, setEddIso] = useState<string>(() => {
@@ -77,22 +74,10 @@ export const App: React.FC = () => {
     }
   });
 
-  const [bondLogs, setBondLogs] = useState<BondLogEntry[]>(() => {
-    try {
-      const raw = localStorage.getItem(LS_LOGS_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
-
   const status = useMemo(() => calculatePregnancyStatus(eddIso), [eddIso]);
 
   const [viewingWeek, setViewingWeek] = useState<number>(status.unlockedMaxWeek);
   const [activeSymptomId, setActiveSymptomId] = useState<string | null>(null);
-  const [savedSymptomKey, setSavedSymptomKey] = useState<string | null>(null);
   const [sceneKey, setSceneKey] = useState<number>(0);
 
   // 엄마 ↔ 복쮸 쌍방향 교감 상태
@@ -106,7 +91,6 @@ export const App: React.FC = () => {
   const [safetyOpen, setSafetyOpen] = useState(false);
   const [allSymptomsOpen, setAllSymptomsOpen] = useState(false);
   const [talkOpen, setTalkOpen] = useState(false);
-  const [journalOpen, setJournalOpen] = useState(false);
   const [giftModalWeek, setGiftModalWeek] = useState<number | null>(null);
   const [familyPhotoOpen, setFamilyPhotoOpen] = useState(false);
 
@@ -175,52 +159,6 @@ export const App: React.FC = () => {
     }
     setInteraction(null);
     setInteractionTag(null);
-  };
-
-  const appendBondLog = (params: {
-    kind: BondLogKind;
-    emoji: string;
-    title: string;
-    momNote?: string;
-    bokjjyuReply: string;
-  }) => {
-    const now = new Date();
-    const dateKey = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(
-      now.getDate()
-    ).padStart(2, '0')}`;
-    const timeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(
-      now.getMinutes()
-    ).padStart(2, '0')}`;
-    const entry: BondLogEntry = {
-      id: `${now.getTime()}-${Math.random().toString(36).slice(2, 7)}`,
-      createdAt: now.getTime(),
-      dateKey,
-      timeLabel,
-      gaLabel: `${status.weeks}주 ${status.days}일차`,
-      ...params,
-    };
-    setBondLogs((prev) => {
-      const next = [entry, ...prev].slice(0, MAX_BOND_LOGS);
-      try {
-        localStorage.setItem(LS_LOGS_KEY, JSON.stringify(next));
-      } catch {
-        // ignore storage quota errors
-      }
-      return next;
-    });
-  };
-
-  const handleDeleteLog = (id: string) => {
-    setBondLogs((prev) => {
-      const next = prev.filter((item) => item.id !== id);
-      try {
-        localStorage.setItem(LS_LOGS_KEY, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-    scannerSound.play('click');
   };
 
   const addBondHeart = (overrideSpeech?: string): string | null => {
@@ -372,12 +310,6 @@ export const App: React.FC = () => {
     scannerSound.play('pet');
     const baseSpeech = pickVariedSpeech('pet', PET_SPEECHES);
     const finalSpeech = addBondHeart(baseSpeech) ?? baseSpeech;
-    appendBondLog({
-      kind: 'pet',
-      emoji: '✋',
-      title: '배 쓰다듬기',
-      bokjjyuReply: finalSpeech,
-    });
     startInteraction(
       {
         kind: 'pet',
@@ -400,12 +332,6 @@ export const App: React.FC = () => {
 
     const baseSpeech = pickVariedSpeech(`snack_${snack.id}`, snack.speeches);
     const finalSpeech = addBondHeart(baseSpeech) ?? baseSpeech;
-    appendBondLog({
-      kind: 'snack',
-      emoji: snack.emoji,
-      title: `${snack.label} 간식 선물`,
-      bokjjyuReply: finalSpeech,
-    });
     startInteraction(
       {
         kind: 'snack',
@@ -424,12 +350,6 @@ export const App: React.FC = () => {
     scannerSound.play('peekaboo');
     const baseSpeech = pickVariedSpeech('peekaboo', PEEKABOO_SPEECHES);
     const finalSpeech = addBondHeart(baseSpeech) ?? baseSpeech;
-    appendBondLog({
-      kind: 'peekaboo',
-      emoji: '🙈',
-      title: '까꿍 놀이',
-      bokjjyuReply: finalSpeech,
-    });
     startInteraction(
       {
         kind: 'peekaboo',
@@ -447,13 +367,6 @@ export const App: React.FC = () => {
     const reply = generateBokjjyuReply(message);
     scannerSound.play(reply.mood === 'pout' ? 'warmth' : 'sparkle');
     const finalSpeech = addBondHeart(reply.speech) ?? reply.speech;
-    appendBondLog({
-      kind: 'talk',
-      emoji: '💬',
-      title: '엄마의 태담',
-      momNote: message,
-      bokjjyuReply: finalSpeech,
-    });
     startInteraction(
       {
         kind: 'talk',
@@ -464,23 +377,6 @@ export const App: React.FC = () => {
       reply.annotation,
       5000
     );
-  };
-
-  const handleSaveCurrentSymptomLog = () => {
-    if (!activeSymptom) return;
-    const key = `${sceneKey}-${activeSymptom.id}`;
-    if (savedSymptomKey === key) return;
-    setSavedSymptomKey(key);
-    scannerSound.play('sparkle');
-    addBondHeart();
-    appendBondLog({
-      kind: 'symptom',
-      emoji: activeSymptom.emoji,
-      title: `오늘의 신호 · ${activeSymptom.shortLabel}`,
-      momNote: activeSymptom.fullLabel,
-      bokjjyuReply: activeSymptom.speech,
-    });
-    showToast(`📖 '${activeSymptom.shortLabel}' 기록을 교감 일지에 저장했어요!`);
   };
 
   return (
@@ -631,17 +527,9 @@ export const App: React.FC = () => {
         <section className="bond-dock-section" aria-label="복쮸와 교감하기">
           <div className="pad-header-row">
             <span className="pad-title">♥ 복쮸랑 놀기 (문지르기도 OK!)</span>
-            <button
-              type="button"
-              className="bond-heart-pill bond-journal-trigger"
-              onClick={() => {
-                scannerSound.play('click');
-                setJournalOpen(true);
-              }}
-              title="저장된 교감 일지 보기"
-            >
-              📖 일지 · ❤️ {bondHearts}
-            </button>
+            <span className="bond-heart-pill" title="복쮸와 나눈 교감 하트">
+              ❤️ {bondHearts}
+            </span>
           </div>
 
           <div className="bond-dock-grid">
@@ -751,11 +639,6 @@ export const App: React.FC = () => {
         <ReportReceipt
           weekData={weekData}
           activeSymptom={activeSymptom}
-          symptomSaved={
-            activeSymptom !== null &&
-            savedSymptomKey === `${sceneKey}-${activeSymptom.id}`
-          }
-          onSaveSymptomLog={handleSaveCurrentSymptomLog}
           onOpenWeeklyGift={() => {
             scannerSound.play('click');
             setGiftModalWeek(weekData.week);
@@ -778,18 +661,10 @@ export const App: React.FC = () => {
         </footer>
       </main>
 
-      {/* 모달 7종 */}
+      {/* 모달 */}
       <WeeklyGiftModal
         weekData={giftModalWeek !== null ? getWeekData(giftModalWeek) : null}
         onClose={() => setGiftModalWeek(null)}
-      />
-
-      <BondJournalModal
-        open={journalOpen}
-        bondHearts={bondHearts}
-        logs={bondLogs}
-        onDeleteLog={handleDeleteLog}
-        onClose={() => setJournalOpen(false)}
       />
 
       <TalkModal
