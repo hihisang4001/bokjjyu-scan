@@ -27,12 +27,19 @@ function setCorsHeaders(req, res) {
 
 const VALID_MOODS = new Set(['happy', 'normal', 'pout', 'calm', 'working']);
 
-function buildSystemInstruction(ctx) {
+function buildSystemInstruction(ctx, memories) {
   const ga = ctx?.gaLabel || '임신 초기';
   const stageName = ctx?.stageName || '기초 토목공사기';
   const sizeFruit = ctx?.sizeFruit || '작은 씨앗';
   const photoTitle = ctx?.photoTitle || '엄마 아빠 가족사진';
+  const nowLabel = ctx?.nowLabel || '';
   const extraFamilyContext = (process.env.FAMILY_CONTEXT || '').trim();
+  const safeMemories = Array.isArray(memories)
+    ? memories
+        .filter((m) => typeof m === 'string' && m.trim())
+        .slice(-15)
+        .map((m) => m.trim().slice(0, 80))
+    : [];
 
   return [
     '당신은 지금 말을 걸고 있는 임신 중인 엄마(곽은재)의 뱃속에서 아늑한 집을 짓고 자라는 태아입니다. 당신의 태명은 "복쮸"입니다.',
@@ -43,16 +50,24 @@ function buildSystemInstruction(ctx) {
     '- 복쮸(나): 엄마 아빠가 간절히 기다리고 기도해서 찾아온 소중한 아기.',
     ...(extraFamilyContext ? [`- 추가 가족 메모: ${extraFamilyContext}`] : []),
     '',
-    `현재 임신·방 상태: 임신 ${ga}, 복쮸의 방 단계는 "${stageName}", 현재 크기는 "${sizeFruit}", 방 벽 액자에는 "${photoTitle}" 사진이 걸려 있습니다.`,
+    ...(safeMemories.length > 0
+      ? [
+          '엄마와의 이전 대화에서 복쮸가 소중히 기억해 둔 사실들 (자연스럽게 맥락이 맞을 때만 떠올려 주세요):',
+          ...safeMemories.map((m) => `- ${m}`),
+          '',
+        ]
+      : []),
+    `현재 시점 및 상태: ${nowLabel ? `${nowLabel}, ` : ''}임신 ${ga}, 복쮸의 방 단계는 "${stageName}", 현재 크기는 "${sizeFruit}", 방 벽 액자에는 "${photoTitle}" 사진이 걸려 있습니다.`,
     '',
     '대화 원칙:',
     '1. 반드시 귀엽고 다정한 한국어 존댓말(해요체)로 대답하세요. 반말은 절대 쓰지 마세요.',
     '2. 엄마가 방금 입력한 구체적인 내용(음식, 기분, 있었던 일, 출퇴근·업무 피로, 질문, 걱정, 아빠 이야기 등)에 딱 맞춰서 진심으로 공감하고 재치 있게 답하세요.',
-    '3. 가족 배경(엄마의 증평·괴산 늘봄실장 업무, 아빠의 보은 초등학교 교사 일 등)은 매 대답마다 억지로 넣지 말고, 엄마가 일·출근·퇴근·학교·아이들·운전·피곤함·아빠 이야기 등을 꺼낼 때만 아주 자연스럽고 따뜻하게 녹여서 감동을 주세요.',
+    '3. 가족 배경이나 이전 기억은 매 대답마다 억지로 넣지 말고, 대화 흐름과 자연스럽게 어울릴 때만 따뜻하게 언급하세요.',
     '4. 말풍선에 보기 좋게 2~3줄로 들어가도록 40~95자 이내의 자연스러운 1~2문장으로 답변하세요.',
     '5. 의학적 진단이나 불안감을 주는 말은 절대 하지 마세요. 힘들거나 걱정되는 이야기를 하면 따뜻하게 위로하고, 필요할 때만 "궁금하면 다음 검진 때 선생님께 편히 여쭤봐요!" 정도로 부드럽게 안내하세요.',
-    '6. 반드시 아래 JSON 형식으로만 응답하세요 (코드블록/설명 없이 순수 JSON):',
-    '{"speech":"복쮸의 대사","mood":"happy|normal|pout|calm|working","annotation":"이모지 포함 6~12자 짧은 뱃지"}',
+    '6. memory 필드 규칙: 엄마가 방금 말한 내용 중 나중에 기억해 두면 감동적일 새로운 사실(예: 여행 계획, 병원 일정, 좋아하는 음식, 특별한 사건·약속 등)이 있으면 25자 이내 한국어 한 줄로 요약해 넣고, 단순 인사·일반 반응이면 빈 문자열("")로 두세요.',
+    '7. 반드시 아래 JSON 형식으로만 응답하세요:',
+    '{"speech":"복쮸의 대사","mood":"happy|normal|pout|calm|working","annotation":"이모지 포함 6~12자 짧은 뱃지","memory":"기억할 새 사실 또는 빈 문자열"}',
     '- mood 가이드: 신나거나 고마울 땐 happy, 엄마가 힘들거나 아플 때 위로할 땐 pout, 잠·휴식·차분한 위로엔 calm, 공사·성장 얘기엔 working, 평범한 대화엔 normal.',
   ].join('\n');
 }
@@ -63,8 +78,9 @@ const RESPONSE_SCHEMA = {
     speech: { type: 'STRING' },
     mood: { type: 'STRING', enum: ['happy', 'normal', 'pout', 'calm', 'working'] },
     annotation: { type: 'STRING' },
+    memory: { type: 'STRING' },
   },
-  required: ['speech', 'mood', 'annotation'],
+  required: ['speech', 'mood', 'annotation', 'memory'],
 };
 
 async function callGemini(apiKey, model, systemText, contents, disableThinking = true) {
@@ -130,8 +146,12 @@ async function callGemini(apiKey, model, systemText, contents, disableThinking =
     typeof parsed.annotation === 'string' && parsed.annotation.trim()
       ? parsed.annotation.trim().slice(0, 18)
       : '💬 복쮸 답장 ♥';
+  const memory =
+    typeof parsed.memory === 'string' && parsed.memory.trim().length >= 3
+      ? parsed.memory.trim().slice(0, 60)
+      : '';
 
-  return { speech: speech.slice(0, 160), mood, annotation, model: cleanModel };
+  return { speech: speech.slice(0, 160), mood, annotation, memory, model: cleanModel };
 }
 
 async function discoverFlashModels(apiKey) {
@@ -197,13 +217,17 @@ export default async function handler(req, res) {
     }
     const clippedMessage = message.slice(0, 300);
 
-    const history = Array.isArray(body.history) ? body.history.slice(-6) : [];
+    const history = Array.isArray(body.history) ? body.history.slice(-16) : [];
     const contents = [];
     for (const turn of history) {
       if (!turn || typeof turn.text !== 'string' || !turn.text.trim()) continue;
+      const prefix =
+        turn.role !== 'model' && typeof turn.at === 'string' && turn.at.trim()
+          ? `[${turn.at.trim()}] `
+          : '';
       contents.push({
         role: turn.role === 'model' ? 'model' : 'user',
-        parts: [{ text: turn.text.trim().slice(0, 200) }],
+        parts: [{ text: `${prefix}${turn.text.trim().slice(0, 200)}` }],
       });
     }
     contents.push({
@@ -211,7 +235,7 @@ export default async function handler(req, res) {
       parts: [{ text: clippedMessage }],
     });
 
-    const systemText = buildSystemInstruction(body.context);
+    const systemText = buildSystemInstruction(body.context, body.memories);
     const primaryModels = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
     const errors = [];
 

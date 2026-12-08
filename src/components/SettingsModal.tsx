@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Calendar, RotateCcw, Smartphone } from 'lucide-react';
+import { X, Calendar, RotateCcw, Smartphone, Brain, Trash2 } from 'lucide-react';
 import {
   DEFAULT_EDD_ISO,
   computeEddFromCurrentGA,
@@ -10,6 +10,9 @@ import type { PregnancyStatus } from '../types';
 interface SettingsModalProps {
   open: boolean;
   status: PregnancyStatus;
+  talkTurnCount: number;
+  talkMemories: string[];
+  onClearTalkMemory: () => void;
   onSaveEdd: (newEddIso: string) => void;
   onClose: () => void;
 }
@@ -17,6 +20,9 @@ interface SettingsModalProps {
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   status,
+  talkTurnCount,
+  talkMemories,
+  onClearTalkMemory,
   onSaveEdd,
   onClose,
 }) => {
@@ -147,6 +153,36 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button type="button" className="primary-btn" onClick={handleApply}>
               저장하기
             </button>
+          </div>
+
+          <div className="memory-setting-box">
+            <div className="memory-setting-head">
+              <span className="memory-setting-title">
+                <Brain size={14} /> 복쮸의 대화 기억 (이 기기에 저장)
+              </span>
+              {(talkTurnCount > 0 || talkMemories.length > 0) && (
+                <button
+                  type="button"
+                  className="memory-clear-btn"
+                  onClick={onClearTalkMemory}
+                >
+                  <Trash2 size={11} /> 비우기
+                </button>
+              )}
+            </div>
+            <p className="memory-setting-sub">
+              최근 대화 <strong>{talkTurnCount}번</strong> · 소중한 기억{' '}
+              <strong>{talkMemories.length}개</strong>를 이 기기에만 안전하게 기억 중이에요.
+            </p>
+            {talkMemories.length > 0 && (
+              <div className="memory-chip-list">
+                {talkMemories.map((m, idx) => (
+                  <span key={`${m}-${idx}`} className="memory-chip">
+                    💛 {m}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="pwa-tip-box">

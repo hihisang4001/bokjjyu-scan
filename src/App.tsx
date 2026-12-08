@@ -50,6 +50,15 @@ const LS_LAST_WEEK_KEY = 'bokjjyu_last_seen_week_v1';
 const LS_HEARTS_KEY = 'bokjjyu_bond_hearts_v1';
 const LS_NUTRITION_KEY = 'bokjjyu_nutrition_daily_v1';
 const LS_GAME_BEST_KEY = 'bokjjyu_minigame_best_v1';
+const LS_TALK_HISTORY_KEY = 'bokjjyu_talk_history_v1';
+const LS_TALK_MEMORY_KEY = 'bokjjyu_talk_memories_v1';
+
+function getNowStamp(): string {
+  const d = new Date();
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(
+    d.getMinutes()
+  ).padStart(2, '0')}`;
+}
 
 function getTodayDateKey(): string {
   const d = new Date();
@@ -120,7 +129,30 @@ export const App: React.FC = () => {
   const [interactionTag, setInteractionTag] = useState<string | null>(null);
   const [snackTrayOpen, setSnackTrayOpen] = useState<boolean>(false);
   const interactionTimerRef = useRef<number | null>(null);
-  const talkHistoryRef = useRef<ChatTurn[]>([]);
+  const [talkHistory, setTalkHistory] = useState<ChatTurn[]>(() => {
+    try {
+      const raw = localStorage.getItem(LS_TALK_HISTORY_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as ChatTurn[]).slice(-16) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [talkMemories, setTalkMemories] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(LS_TALK_MEMORY_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as string[]).slice(-15) : [];
+    } catch {
+      return [];
+    }
+  });
+  const talkHistoryRef = useRef<ChatTurn[]>(talkHistory);
+  const talkMemoriesRef = useRef<string[]>(talkMemories);
+  talkHistoryRef.current = talkHistory;
+  talkMemoriesRef.current = talkMemories;
   const talkSeqRef = useRef<number>(0);
 
   const [weekDrawerOpen, setWeekDrawerOpen] = useState(false);
@@ -488,6 +520,7 @@ export const App: React.FC = () => {
     );
 
     const photo = getWeeklyPhoto(weekData.week);
+    const stamp = getNowStamp();
     const aiReply = await requestBokjjyuAiReply({
       message,
       context: {
@@ -495,19 +528,43 @@ export const App: React.FC = () => {
         stageName: weekData.stageName,
         sizeFruit: `${weekData.sizeFruit} (${weekData.sizeMeasure})`,
         photoTitle: photo.title,
+        nowLabel: `${getTodayDateKey()} ${stamp.split(' ')[1] ?? ''}`.trim(),
       },
       history: talkHistoryRef.current,
+      memories: talkMemoriesRef.current,
     });
 
     // 응답 대기 중 다른 버튼(쓰다듬기/증상/새 말걸기)을 눌렀다면 이전 응답 무시
     if (reqId !== talkSeqRef.current) return;
 
     const reply = aiReply ?? generateBokjjyuReply(message);
-    talkHistoryRef.current = [
+    const nextHistory: ChatTurn[] = [
       ...talkHistoryRef.current,
-      { role: 'user' as const, text: message },
-      { role: 'model' as const, text: reply.speech },
-    ].slice(-6);
+      { role: 'user' as const, text: message, at: stamp },
+      { role: 'model' as const, text: reply.speech, at: stamp },
+    ].slice(-16);
+    talkHistoryRef.current = nextHistory;
+    setTalkHistory(nextHistory);
+    try {
+      localStorage.setItem(LS_TALK_HISTORY_KEY, JSON.stringify(nextHistory));
+    } catch {
+      // ignore
+    }
+
+    if (aiReply?.memory) {
+      const mem = aiReply.memory;
+      setTalkMemories((prev) => {
+        if (prev.includes(mem)) return prev;
+        const next = [...prev, mem].slice(-15);
+        talkMemoriesRef.current = next;
+        try {
+          localStorage.setItem(LS_TALK_MEMORY_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    }
 
     scannerSound.play(reply.mood === 'pout' ? 'warmth' : 'sparkle');
     const finalSpeech = addBondHeart(reply.speech) ?? reply.speech;
@@ -968,6 +1025,22 @@ export const App: React.FC = () => {
       <SettingsModal
         open={settingsOpen}
         status={status}
+        talkTurnCount={Math.floor(talkHistory.length / 2)}
+        talkMemories={talkMemories}
+        onClearTalkMemory={() => {
+          talkHistoryRef.current = [];
+          talkMemoriesRef.current = [];
+          setTalkHistory([]);
+          setTalkMemories([]);
+          try {
+            localStorage.removeItem(LS_TALK_HISTORY_KEY);
+            localStorage.removeItem(LS_TALK_MEMORY_KEY);
+          } catch {
+            // ignore
+          }
+          scannerSound.play('click');
+          showToast('🧠 복쮸의 이전 대화 기억을 깔끔하게 비웠어요');
+        }}
         onSaveEdd={handleSaveEdd}
         onClose={() => setSettingsOpen(false)}
       />

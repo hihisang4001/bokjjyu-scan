@@ -3,6 +3,7 @@ import type { TalkReply } from '../data/interactions';
 export interface ChatTurn {
   role: 'user' | 'model';
   text: string;
+  at?: string;
 }
 
 export interface BokjjyuChatContext {
@@ -10,6 +11,11 @@ export interface BokjjyuChatContext {
   stageName: string;
   sizeFruit: string;
   photoTitle: string;
+  nowLabel: string;
+}
+
+export interface BokjjyuAiReply extends TalkReply {
+  memory?: string;
 }
 
 const VALID_MOODS = new Set<TalkReply['mood']>(['happy', 'normal', 'pout', 'calm', 'working']);
@@ -29,7 +35,8 @@ export async function requestBokjjyuAiReply(params: {
   message: string;
   context: BokjjyuChatContext;
   history: ChatTurn[];
-}): Promise<TalkReply | null> {
+  memories: string[];
+}): Promise<BokjjyuAiReply | null> {
   const endpoint = resolveChatEndpoint();
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), 8500);
@@ -41,7 +48,8 @@ export async function requestBokjjyuAiReply(params: {
       body: JSON.stringify({
         message: params.message,
         context: params.context,
-        history: params.history.slice(-6),
+        history: params.history.slice(-16),
+        memories: params.memories.slice(-15),
       }),
       signal: controller.signal,
     });
@@ -52,6 +60,7 @@ export async function requestBokjjyuAiReply(params: {
       speech?: unknown;
       mood?: unknown;
       annotation?: unknown;
+      memory?: unknown;
     };
 
     const speech = typeof data.speech === 'string' ? data.speech.trim() : '';
@@ -67,7 +76,12 @@ export async function requestBokjjyuAiReply(params: {
         ? data.annotation.trim()
         : '💬 복쮸 답장 ♥';
 
-    return { speech, mood, annotation };
+    const memory =
+      typeof data.memory === 'string' && data.memory.trim().length >= 3
+        ? data.memory.trim().slice(0, 60)
+        : undefined;
+
+    return { speech, mood, annotation, memory };
   } catch {
     return null;
   } finally {
