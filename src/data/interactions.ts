@@ -5,6 +5,7 @@ export interface SnackItem {
   emoji: string;
   label: string;
   annotation: string;
+  nutritionGain: number;
   speeches: string[];
 }
 
@@ -44,6 +45,7 @@ export const SNACKS_LIST: SnackItem[] = [
     emoji: '🍓',
     label: '딸기',
     annotation: '🍓 딸기 냠냠!',
+    nutritionGain: 20,
     speeches: [
       '우와! 새콤달콤 딸기예요! 엄마, 저 힘 불끈 났어요!',
       '냠냠! 딸기 향기가 방 안 가득 퍼졌어요! 정말 맛있어요!',
@@ -62,6 +64,7 @@ export const SNACKS_LIST: SnackItem[] = [
     emoji: '🍊',
     label: '귤',
     annotation: '🍊 비타민 톡톡!',
+    nutritionGain: 20,
     speeches: [
       '상큼한 귤 최고예요! 비타민C 충전 완료했어요 엄마!',
       '냠냠~ 시큼달콤해서 입맛이 싹 돌아요! 엄마도 하나 드세요!',
@@ -80,6 +83,7 @@ export const SNACKS_LIST: SnackItem[] = [
     emoji: '🥛',
     label: '우유',
     annotation: '🥛 칼슘 꿀꺽!',
+    nutritionGain: 25,
     speeches: [
       '꿀꺽꿀꺽! 칼슘이 쏙쏙 들어와서 제 뼈대가 튼튼해져요!',
       '고소한 우유 감사해요 엄마! 키가 1mm 더 큰 것 같아요!',
@@ -98,6 +102,7 @@ export const SNACKS_LIST: SnackItem[] = [
     emoji: '💧',
     label: '따뜻한 물',
     annotation: '💧 수분 촉촉!',
+    nutritionGain: 15,
     speeches: [
       '시원하고 깨끗한 물 감사해요! 뱃속 집이 촉촉해졌어요!',
       '엄마도 물 자주 드셔 주셔서 감사해요! 컨디션 최고예요!',
@@ -116,6 +121,7 @@ export const SNACKS_LIST: SnackItem[] = [
     emoji: '💊',
     label: '엽산',
     annotation: '💛 엽산 파워!',
+    nutritionGain: 30,
     speeches: [
       '오늘도 엽산 챙겨 주셨군요! 제 두뇌랑 신경이 반짝반짝 자라요!',
       '꿀꺽! 엄마가 잊지 않고 챙겨 주시는 엽산이 제일 든든해요!',
@@ -134,6 +140,7 @@ export const SNACKS_LIST: SnackItem[] = [
     emoji: '🍰',
     label: '케이크',
     annotation: '🍰 달콤 파티!',
+    nutritionGain: 15,
     speeches: [
       '우와 달콤한 케이크다!! 엄마 기분 좋아지시면 저도 신나요!',
       '냠냠! 오늘 하루 고생한 엄마랑 저를 위한 특별 간식이에요!',

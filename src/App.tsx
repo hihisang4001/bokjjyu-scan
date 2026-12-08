@@ -46,6 +46,14 @@ const LS_EDD_KEY = 'bokjjyu_edd_iso_v1';
 const LS_SOUND_KEY = 'bokjjyu_sound_enabled_v1';
 const LS_LAST_WEEK_KEY = 'bokjjyu_last_seen_week_v1';
 const LS_HEARTS_KEY = 'bokjjyu_bond_hearts_v1';
+const LS_NUTRITION_KEY = 'bokjjyu_nutrition_daily_v1';
+
+function getTodayDateKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
+}
 
 export const App: React.FC = () => {
   const [eddIso, setEddIso] = useState<string>(() => {
@@ -74,6 +82,29 @@ export const App: React.FC = () => {
       return 0;
     }
   });
+
+  // 오늘의 복쮸 영양 게이지 (0~100%, 매일 자정 자동 초기화)
+  const [nutrition, setNutrition] = useState<number>(() => {
+    try {
+      const raw = localStorage.getItem(LS_NUTRITION_KEY);
+      if (!raw) return 0;
+      const parsed = JSON.parse(raw) as { date?: string; value?: number };
+      if (parsed.date === getTodayDateKey() && typeof parsed.value === 'number') {
+        return Math.max(0, Math.min(100, Math.round(parsed.value)));
+      }
+      return 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [nutritionPop, setNutritionPop] = useState<{
+    id: number;
+    label: string;
+    isFull: boolean;
+  } | null>(null);
+  const [nutritionPulsing, setNutritionPulsing] = useState(false);
+  const nutritionGainTimerRef = useRef<number | null>(null);
+  const nutritionPopTimerRef = useRef<number | null>(null);
 
   const status = useMemo(() => calculatePregnancyStatus(eddIso), [eddIso]);
 
@@ -120,6 +151,8 @@ export const App: React.FC = () => {
       scannerSound.setBgmEnabled(false);
       if (interactionTimerRef.current) window.clearTimeout(interactionTimerRef.current);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (nutritionGainTimerRef.current) window.clearTimeout(nutritionGainTimerRef.current);
+      if (nutritionPopTimerRef.current) window.clearTimeout(nutritionPopTimerRef.current);
     };
   }, []);
 
@@ -341,8 +374,55 @@ export const App: React.FC = () => {
     const snack = SNACKS_LIST.find((s) => s.id === snackId) ?? SNACKS_LIST[0];
     setSnackTrayOpen(false);
     scannerSound.play('click');
-    window.setTimeout(() => {
+
+    if (nutritionGainTimerRef.current) {
+      window.clearTimeout(nutritionGainTimerRef.current);
+    }
+
+    // 복쮸가 간식/물에 달려가 냠냠 먹는 순간(1.05초)에 맞춰 영양 게이지 상승 + 반짝 효과!
+    nutritionGainTimerRef.current = window.setTimeout(() => {
       scannerSound.play('munch');
+      setNutrition((prev) => {
+        const next = Math.min(100, prev + snack.nutritionGain);
+        try {
+          localStorage.setItem(
+            LS_NUTRITION_KEY,
+            JSON.stringify({ date: getTodayDateKey(), value: next })
+          );
+        } catch {
+          // ignore
+        }
+        const justCompleted = prev < 100 && next >= 100;
+        const alreadyFull = prev >= 100;
+
+        setNutritionPulsing(true);
+        setNutritionPop({
+          id: Date.now(),
+          label: alreadyFull
+            ? `${snack.emoji} FULL ★`
+            : `${snack.emoji} +${snack.nutritionGain}%`,
+          isFull: next >= 100,
+        });
+
+        if (justCompleted) {
+          window.setTimeout(() => {
+            scannerSound.play('milestone');
+            showToast('🌟 오늘 복쮸 영양 100% 완충! 엄마 정말 최고예요!');
+          }, 420);
+        }
+
+        if (nutritionPopTimerRef.current) {
+          window.clearTimeout(nutritionPopTimerRef.current);
+        }
+        nutritionPopTimerRef.current = window.setTimeout(() => {
+          setNutritionPulsing(false);
+          setNutritionPop(null);
+          nutritionPopTimerRef.current = null;
+        }, 1400);
+
+        return next;
+      });
+      nutritionGainTimerRef.current = null;
     }, 1050);
 
     const baseSpeech = pickVariedSpeech(`snack_${snack.id}`, snack.speeches);
@@ -584,6 +664,62 @@ export const App: React.FC = () => {
             </span>
           </div>
 
+          {/* 16비트 픽셀 복쮸 오늘의 영양 게이지 */}
+          <div
+            className={`nutrition-meter-box ${nutrition >= 100 ? 'is-full' : ''} ${
+              nutritionPulsing ? 'is-pulsing' : ''
+            }`}
+            aria-label={`오늘의 복쮸 영양 상태 ${nutrition}%`}
+          >
+            <div className="nutrition-meter-head">
+              <span className="nutrition-label">
+                {nutrition >= 100 ? '🌟 오늘의 영양 완충!' : '🍼 오늘의 영양'}
+              </span>
+              <span className="nutrition-status-text">
+                {nutrition === 0
+                  ? '간식·물을 주세요!'
+                  : nutrition < 40
+                    ? '조금씩 충전 중'
+                    : nutrition < 80
+                      ? '든든해지는 중!'
+                      : nutrition < 100
+                        ? '거의 다 찼어요!'
+                        : 'FULL ★'}
+                <strong> {nutrition}%</strong>
+              </span>
+            </div>
+
+            <div className="nutrition-bar-track" role="progressbar" aria-valuenow={nutrition} aria-valuemin={0} aria-valuemax={100}>
+              <div
+                className={`nutrition-bar-fill ${
+                  nutrition >= 100
+                    ? 'tier-full'
+                    : nutrition >= 80
+                      ? 'tier-high'
+                      : nutrition >= 40
+                        ? 'tier-mid'
+                        : 'tier-low'
+                }`}
+                style={{ width: `${nutrition}%` }}
+              />
+              <div className="nutrition-bar-segments" aria-hidden="true">
+                {Array.from({ length: 10 }).map((_, idx) => (
+                  <span key={idx} />
+                ))}
+              </div>
+            </div>
+
+            {nutritionPop && (
+              <span
+                key={nutritionPop.id}
+                className={`nutrition-gain-pop ${nutritionPop.isFull ? 'is-full' : ''}`}
+                aria-hidden="true"
+              >
+                {nutritionPop.label}
+              </span>
+            )}
+          </div>
+
           <div className="bond-dock-grid">
             <button
               type="button"
@@ -640,6 +776,7 @@ export const App: React.FC = () => {
                 >
                   <span>{snack.emoji}</span>
                   <span>{snack.label}</span>
+                  <small className="snack-gain-tag">+{snack.nutritionGain}</small>
                 </button>
               ))}
             </div>

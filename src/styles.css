@@ -1937,3 +1937,166 @@ body {
   color: var(--ink);
   word-break: keep-all;
 }
+
+/* ==================== 16비트 픽셀 복쮸 영양 게이지 ==================== */
+.nutrition-meter-box {
+  position: relative;
+  margin-bottom: 9px;
+  padding: 7px 9px 8px;
+  border-radius: 10px;
+  border: 2px solid var(--wood-light);
+  background: #fffaf0;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.16s ease;
+}
+
+.nutrition-meter-box.is-full {
+  border-color: var(--yellow-deep);
+  background: #fff9e0;
+  box-shadow: 0 2px 0 rgba(217, 155, 22, 0.35);
+}
+
+.nutrition-meter-box.is-pulsing {
+  border-color: var(--wood);
+  box-shadow: 0 0 0 2px rgba(247, 198, 62, 0.55);
+  transform: scale(1.015);
+}
+
+.nutrition-meter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 10.8px;
+}
+
+.nutrition-label {
+  font-weight: 700;
+  color: var(--wood);
+}
+
+.nutrition-status-text {
+  color: var(--ink-muted);
+}
+
+.nutrition-status-text strong {
+  color: var(--wood);
+  font-size: 11.5px;
+}
+
+.nutrition-bar-track {
+  position: relative;
+  width: 100%;
+  height: 13px;
+  border-radius: 5px;
+  border: 2px solid var(--wood);
+  background: #efe2c8;
+  overflow: hidden;
+  box-shadow: inset 0 2px 0 rgba(60, 42, 33, 0.14);
+}
+
+.nutrition-bar-fill {
+  position: relative;
+  height: 100%;
+  transition: width 0.55s cubic-bezier(0.22, 1.15, 0.36, 1), background 0.3s ease;
+}
+
+.nutrition-bar-fill::before {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.38);
+}
+
+.nutrition-bar-fill.tier-low {
+  background: linear-gradient(90deg, #ff9f7f 0%, #ff7d70 100%);
+}
+
+.nutrition-bar-fill.tier-mid {
+  background: linear-gradient(90deg, #ffd659 0%, #f5b62b 100%);
+}
+
+.nutrition-bar-fill.tier-high {
+  background: linear-gradient(90deg, #83e6c8 0%, #4ac6a1 100%);
+}
+
+.nutrition-bar-fill.tier-full {
+  background: linear-gradient(90deg, #ffd447 0%, #7ee0c3 50%, #ff9b8a 100%);
+  background-size: 200% 100%;
+  animation: nutritionShimmer 2.4s linear infinite;
+}
+
+@keyframes nutritionShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+/* 10칸 픽셀 눈금 오버레이 */
+.nutrition-bar-segments {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  pointer-events: none;
+}
+
+.nutrition-bar-segments span {
+  border-right: 1px solid rgba(92, 64, 51, 0.25);
+}
+
+.nutrition-bar-segments span:last-child {
+  border-right: none;
+}
+
+/* 게이지 상승 시 통통 떠오르는 +N% 팝업 */
+.nutrition-gain-pop {
+  position: absolute;
+  right: 10px;
+  top: -8px;
+  z-index: 5;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1.5px solid var(--wood);
+  background: var(--yellow);
+  color: var(--wood);
+  font-family: 'Galmuri11', 'Noto Sans KR', sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  box-shadow: 0 2px 0 var(--wood);
+  pointer-events: none;
+  animation: nutritionPopFloat 1.35s ease-out forwards;
+}
+
+.nutrition-gain-pop.is-full {
+  background: #7ee0c3;
+}
+
+@keyframes nutritionPopFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.82);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.06);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-10px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.95);
+  }
+}
+
+.snack-gain-tag {
+  font-family: 'Galmuri11', monospace;
+  font-size: 9.5px;
+  color: #b06f10;
+  font-weight: 700;
+}
