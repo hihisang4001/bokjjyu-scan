@@ -37,6 +37,7 @@ import {
   PET_SPEECHES,
   SNACKS_LIST,
   generateBokjjyuReply,
+  pickVariedSpeech,
 } from './data/interactions';
 import { scannerSound } from './utils/sound';
 import type { ActiveInteraction, BondLogEntry, BondLogKind, SnackId } from './types';
@@ -233,8 +234,7 @@ export const App: React.FC = () => {
     if (next % 10 === 0) {
       scannerSound.play('milestone');
       showToast(`❤️ 교감 하트 ${next}개 달성! 복쮸가 너무 행복해해요!`);
-      const idx = Math.floor(next / 10 - 1) % MILESTONE_SPEECHES.length;
-      return MILESTONE_SPEECHES[idx];
+      return pickVariedSpeech('milestone', MILESTONE_SPEECHES);
     }
     return overrideSpeech ?? null;
   };
@@ -370,7 +370,7 @@ export const App: React.FC = () => {
   const handlePetBokjjyu = () => {
     setSnackTrayOpen(false);
     scannerSound.play('pet');
-    const baseSpeech = PET_SPEECHES[Math.floor(Math.random() * PET_SPEECHES.length)];
+    const baseSpeech = pickVariedSpeech('pet', PET_SPEECHES);
     const finalSpeech = addBondHeart(baseSpeech) ?? baseSpeech;
     appendBondLog({
       kind: 'pet',
@@ -398,8 +398,7 @@ export const App: React.FC = () => {
       scannerSound.play('munch');
     }, 1050);
 
-    const baseSpeech =
-      snack.speeches[Math.floor(Math.random() * snack.speeches.length)];
+    const baseSpeech = pickVariedSpeech(`snack_${snack.id}`, snack.speeches);
     const finalSpeech = addBondHeart(baseSpeech) ?? baseSpeech;
     appendBondLog({
       kind: 'snack',
@@ -423,8 +422,7 @@ export const App: React.FC = () => {
   const handlePeekaboo = () => {
     setSnackTrayOpen(false);
     scannerSound.play('peekaboo');
-    const baseSpeech =
-      PEEKABOO_SPEECHES[Math.floor(Math.random() * PEEKABOO_SPEECHES.length)];
+    const baseSpeech = pickVariedSpeech('peekaboo', PEEKABOO_SPEECHES);
     const finalSpeech = addBondHeart(baseSpeech) ?? baseSpeech;
     appendBondLog({
       kind: 'peekaboo',

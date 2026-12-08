@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { ActiveInteraction, DoodleScene, SnackId, StageId, WeekData } from '../types';
 import { TOUCH_SPEECHES_BY_STAGE } from '../data/weeks';
+import { pickVariedSpeech } from '../data/interactions';
 import { PIXEL_H, PIXEL_W, drawPixelRoom } from '../pixel/rooms';
 import {
   BabyMood,
@@ -1014,7 +1015,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
     animStateRef.current.hearts.push({ x: px, y: py, bornAt: now });
 
     const pool = TOUCH_SPEECHES_BY_STAGE[weekData.stage];
-    const picked = pool[Math.floor(Math.random() * pool.length)];
+    const picked = pickVariedSpeech(`touch_stage_${weekData.stage}`, pool);
     setTouchSpeech(picked);
     onTapBokjjyu();
   };

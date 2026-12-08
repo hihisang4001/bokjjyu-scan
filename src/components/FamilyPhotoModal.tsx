@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Heart, X } from 'lucide-react';
+import { FAMILY_PHOTO_SPEECHES, pickVariedSpeech } from '../data/interactions';
 
 interface FamilyPhotoModalProps {
   open: boolean;
@@ -7,6 +8,12 @@ interface FamilyPhotoModalProps {
 }
 
 export const FamilyPhotoModal: React.FC<FamilyPhotoModalProps> = ({ open, onClose }) => {
+  // 액자를 열 때마다 10가지 따뜻한 한마디 중 중복 없이 하나를 새로 표시!
+  const photoSpeech = useMemo(() => {
+    if (!open) return FAMILY_PHOTO_SPEECHES[0];
+    return pickVariedSpeech('family_photo', FAMILY_PHOTO_SPEECHES);
+  }, [open]);
+
   if (!open) return null;
 
   return (
@@ -53,10 +60,7 @@ export const FamilyPhotoModal: React.FC<FamilyPhotoModalProps> = ({ open, onClos
 
           <div className="photo-modal-note">
             <strong>복쮸의 한마디</strong>
-            <p>
-              “엄마 아빠가 두 줄 보고 환하게 웃으시던 날 사진이에요! 방 벽에 제일 잘 보이는
-              자리에 걸어 두고, 매일 보면서 힘내서 집 짓고 있어요!”
-            </p>
+            <p>“{photoSpeech}”</p>
           </div>
 
           <button type="button" className="primary-btn" onClick={onClose}>
