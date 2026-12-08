@@ -16,7 +16,6 @@ export type BabyPose =
 export function getMoodForScene(scene: DoodleScene, isTapHappy: boolean): BabyMood {
   if (isTapHappy) return 'happy';
   switch (scene) {
-    case 'battery':
     case 'breathe':
       return 'sleepy';
     case 'inspector':
@@ -27,6 +26,7 @@ export function getMoodForScene(scene: DoodleScene, isTapHappy: boolean): BabyMo
       return 'pout';
     case 'hammer':
     case 'bricks':
+    case 'battery':
     case 'pipes':
     case 'expandWall':
     case 'wallpaper':
@@ -53,6 +53,7 @@ export function getHatKind(
     stage <= 2 ||
     scene === 'hammer' ||
     scene === 'bricks' ||
+    scene === 'battery' ||
     scene === 'pipes' ||
     scene === 'radar'
   ) {

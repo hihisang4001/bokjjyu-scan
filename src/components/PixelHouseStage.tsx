@@ -134,43 +134,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
       const by = footY - (35 + growth.torsoExtraH + growth.legExtraH);
       let flipX = false;
 
-      if (scene === 'battery') {
-        // 꿀잠 자는 고해상도 아기 복쮸!
-        bx = 52;
-        ctx.fillStyle = 'rgba(74, 50, 40, 0.22)';
-        ctx.fillRect(bx + 1, footY - 2, 30, 4);
-        drawHiResBaby(ctx, bx, footY, weekData.week, weekData.stage, scene, 'sleep', 'sleepy', true, false);
-
-        // 충전 배터리 도트 UI (오른쪽)
-        const chargeLevel = Math.floor(t * 3) % 4;
-        ctx.fillStyle = '#4A2F24';
-        ctx.fillRect(108, 48, 20, 32);
-        ctx.fillRect(114, 44, 8, 4);
-        ctx.fillStyle = '#FFF6E3';
-        ctx.fillRect(110, 50, 16, 28);
-        for (let bar = 0; bar < 3; bar++) {
-          ctx.fillStyle = bar <= chargeLevel ? (bar === 2 ? '#6ED4B5' : '#F7C63E') : '#E5D8C0';
-          ctx.fillRect(112, 70 - bar * 8, 12, 6);
-        }
-        // 노란 점선 충전 케이블
-        ctx.fillStyle = '#F7C63E';
-        for (let px = 86; px < 108; px += 4) {
-          if ((px + Math.floor(t * 10)) % 8 < 4) {
-            ctx.fillRect(px, 76, 2, 2);
-          }
-        }
-        // 둥둥 Zzz 도트
-        const zOff = Math.floor(t * 4) % 9;
-        ctx.fillStyle = '#4A2F24';
-        ctx.fillRect(62, 50 - zOff, 5, 1);
-        ctx.fillRect(65, 51 - zOff, 1, 1);
-        ctx.fillRect(64, 52 - zOff, 1, 1);
-        ctx.fillRect(62, 53 - zOff, 5, 1);
-        ctx.fillStyle = '#F7C63E';
-        ctx.fillRect(72, 42 - zOff, 4, 1);
-        ctx.fillRect(74, 43 - zOff, 1, 1);
-        ctx.fillRect(72, 44 - zOff, 4, 1);
-      } else if (isPoolScene && !isTapHappy) {
+      if (isPoolScene && !isTapHappy) {
         // 튜브 타고 둥둥 수영!
         bx = 64 + Math.round(Math.sin(t * 1.4) * 14);
         const swimFootY = footY + Math.round(Math.sin(t * 3.2) * 2);
@@ -206,6 +170,9 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         } else if (scene === 'hammer') {
           bx = 70;
           flipX = false;
+        } else if (scene === 'battery') {
+          bx = 58;
+          flipX = false;
         } else if (scene === 'bricks') {
           bx = 56 + Math.round(Math.sin(t * 2.2) * 7);
           flipX = false;
@@ -224,7 +191,12 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         let pose: BabyPose = 'idle';
         if (isTapHappy) {
           pose = 'happy';
-        } else if (scene === 'hammer' || scene === 'pipes' || scene === 'oilGate') {
+        } else if (
+          scene === 'hammer' ||
+          scene === 'battery' ||
+          scene === 'pipes' ||
+          scene === 'oilGate'
+        ) {
           pose = Math.floor(t * 4.5) % 2 === 0 ? 'workUp' : 'workHit';
         } else if (scene === 'kick' || scene === 'nightGym') {
           pose = Math.floor(t * 4) % 2 === 0 ? 'kick' : 'idle';
@@ -255,6 +227,87 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
 
         // 3) 증상별 생생한 도트 소품 & 애니메이션!
         switch (scene) {
+          case 'battery': {
+            // 왼쪽: 엄마 배터리 (전력을 보내며 눈금이 깜빡깜빡)
+            const drainPhase = Math.floor(t * 3) % 3;
+            ctx.fillStyle = '#361F17';
+            ctx.fillRect(16, 52, 18, 28);
+            ctx.fillRect(21, 49, 8, 3);
+            ctx.fillStyle = '#FFF8EA';
+            ctx.fillRect(18, 54, 14, 24);
+            for (let bar = 0; bar < 3; bar++) {
+              ctx.fillStyle = bar <= 2 - drainPhase ? '#F7C63E' : '#E6D5B8';
+              ctx.fillRect(20, 71 - bar * 7, 10, 5);
+            }
+            // 번개 ⚡ 마크 (배터리 위)
+            ctx.fillStyle = '#F7C63E';
+            ctx.fillRect(25, 39, 3, 2);
+            ctx.fillRect(23, 41, 4, 2);
+            ctx.fillRect(25, 43, 3, 2);
+            ctx.fillRect(24, 45, 2, 2);
+
+            // 바닥을 지나 크레인으로 흐르는 노란 전력선!
+            ctx.fillStyle = '#361F17';
+            ctx.fillRect(34, 76, 86, 4);
+            ctx.fillStyle = '#C98E14';
+            ctx.fillRect(34, 77, 86, 2);
+            // 전류를 타고 오른쪽 크레인으로 쌩쌩 이동하는 빛 펄스!
+            const sparkX = 36 + (Math.floor(t * 48) % 80);
+            ctx.fillStyle = '#FFF5B3';
+            ctx.fillRect(sparkX, 77, 6, 2);
+
+            // 복쮸 앞 조종 레버 콘솔 (팔 움직임에 맞춰 레버가 딸깍딸깍!)
+            const leverTilt = Math.floor(t * 4.5) % 2 === 0 ? -2 : 2;
+            ctx.fillStyle = '#361F17';
+            ctx.fillRect(92, 72, 12, 15);
+            ctx.fillStyle = '#7C746B';
+            ctx.fillRect(93, 73, 10, 13);
+            ctx.fillStyle = '#361F17';
+            ctx.fillRect(97 + leverTilt, 65, 2, 7);
+            ctx.fillStyle = '#FF7E72';
+            ctx.fillRect(96 + leverTilt, 63, 4, 3);
+
+            // 오른쪽: 풀가동 중인 노란 미니 크레인!
+            // 크레인 기둥 (타워)
+            ctx.fillStyle = '#361F17';
+            ctx.fillRect(126, 26, 12, 62);
+            ctx.fillStyle = '#F7C63E';
+            ctx.fillRect(127, 27, 10, 60);
+            // 트러스 구멍 무늬
+            ctx.fillStyle = '#361F17';
+            for (let ty = 32; ty < 82; ty += 10) {
+              ctx.fillRect(129, ty, 6, 5);
+              ctx.fillStyle = '#D19110';
+              ctx.fillRect(130, ty + 1, 4, 3);
+              ctx.fillStyle = '#361F17';
+            }
+            // 크레인 붐 (가로 팔)
+            ctx.fillStyle = '#361F17';
+            ctx.fillRect(96, 22, 46, 7);
+            ctx.fillStyle = '#F7C63E';
+            ctx.fillRect(97, 23, 44, 5);
+            ctx.fillStyle = '#FFF5B3';
+            ctx.fillRect(98, 23, 42, 1);
+
+            // 위아래로 씩씩하게 들리는 크레인 와이어 & 하트 벽돌!
+            const liftY = 38 + Math.round(Math.sin(t * 3.2) * 8);
+            ctx.fillStyle = '#361F17';
+            ctx.fillRect(108, 29, 2, liftY - 29);
+            // 갈고리 + 벽돌
+            ctx.fillStyle = '#361F17';
+            ctx.fillRect(101, liftY, 16, 9);
+            ctx.fillStyle = '#FF7E72';
+            ctx.fillRect(102, liftY + 1, 14, 7);
+            ctx.fillStyle = '#FFF5B3';
+            ctx.fillRect(107, liftY + 3, 4, 3);
+
+            // 풀가동 반짝 별!
+            if (Math.floor(t * 5) % 2 === 0) {
+              drawSprite(ctx, PROP_STAR, 98, 13, BASE_PALETTE);
+            }
+            break;
+          }
+
           case 'hammer': {
             const hitting = Math.floor(t * 4.5) % 2 === 1;
             if (hitting) {
