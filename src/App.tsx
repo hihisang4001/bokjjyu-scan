@@ -64,6 +64,7 @@ export const App: React.FC = () => {
   // 아빠용 숨은 미리보기 모드 (타이틀 5회 연속 탭)
   const [dadPreview, setDadPreview] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const logoTapCount = useRef(0);
   const logoTapTimer = useRef<number | null>(null);
 
@@ -103,8 +104,10 @@ export const App: React.FC = () => {
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
-    window.setTimeout(() => {
-      setToastMsg((cur) => (cur === msg ? null : cur));
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMsg(null);
+      toastTimerRef.current = null;
     }, 2600);
   };
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Lock, CheckCircle2, X, Unlock, Sparkles } from 'lucide-react';
 import { WEEKS_DATA } from '../data/weeks';
 import type { PregnancyStatus } from '../types';
@@ -16,7 +16,7 @@ interface WeekDrawerModalProps {
 
 const STAGE_TITLES = [
   { stage: 1, label: '1단계 · 기초 토목공사기 (4~7주)' },
-  { stage: 2, label: '2단계 · 젤리곰 골조공사기 (8~12주)' },
+  { stage: 2, label: '2단계 · 벽돌방 골조공사기 (8~12주)' },
   { stage: 3, label: '3단계 · 평수 확장·인테리어기 (13~19주)' },
   { stage: 4, label: '4단계 · 뱃속 수영장 개장기 (20~27주)' },
   { stage: 5, label: '5단계 · 트레이닝·짐 싸기기 (28~35주)' },
@@ -34,6 +34,10 @@ export const WeekDrawerModal: React.FC<WeekDrawerModalProps> = ({
   onClose,
 }) => {
   const [lockedMessage, setLockedMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) setLockedMessage(null);
+  }, [open]);
 
   if (!open) return null;
 

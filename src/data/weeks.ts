@@ -1,23 +1,41 @@
 import type { WeekData } from '../types';
 
-export const TOUCH_SPEECHES_BY_TRIMESTER = {
-  early: [
+export const TOUCH_SPEECHES_BY_STAGE: Record<1 | 2 | 3 | 4 | 5 | 6, string[]> = {
+  1: [
     '엄마! 톡톡 두드려 주셔서 힘이 불끈 나요!',
-    '안전모 꽉 썼어요! 오늘도 튼튼하게 짓고 있어요!',
-    '헤헤, 엄마 손길 느껴져요! 조금만 더 쉴까요?',
-    '복쮸 현장 이상 무! 엄마 오늘도 최고예요!',
+    '노란 안전모 꽉 썼어요! 오늘도 기초공사 열심히 하고 있어요!',
+    '헤헤, 엄마 손길 느껴져요! 조금만 더 쉬셔도 돼요!',
+    '복쮸 1층 현장 이상 무! 엄마 오늘도 최고예요!',
   ],
-  mid: [
-    '엄마! 지금 수영장에서 손 흔들고 있어요~!',
-    '엄마 목소리랑 손길이 제일 좋아요!',
-    '뽀글뽀글! 거실 평수 예쁘게 넓히고 있어요!',
+  2: [
+    '엄마! 벽돌방이 점점 아늑해지고 있어요!',
+    '팔다리 꼼지락꼼지락! 엄마한테 인사드리는 중이에요!',
+    '헤헤, 엄마 손길 따스해요! 오늘도 씩씩하게 클게요!',
+    '복쮸 벽돌방 공사 순조로워요! 엄마 고생 많으세요!',
+  ],
+  3: [
+    '엄마! 방 인테리어 예쁘게 꾸미고 있어요!',
+    '거실 평수 쑥쑥 넓히는 중이에요! 기대해 주세요!',
     '오늘 맛있는 거 드실 건가요? 저도 기대돼요!',
+    '엄마가 쓰다듬어 주시니까 방이 더 포근해졌어요!',
   ],
-  late: [
+  4: [
+    '엄마! 지금 양수 수영장에서 손 흔들고 있어요~!',
+    '뽀글뽀글! 튜브 타고 신나게 물장구 치고 있어요!',
+    '엄마·아빠 목소리랑 손길이 제일 좋아요!',
+    '수영장 개장 대성공! 오늘도 기분 최고예요!',
+  ],
+  5: [
     '엄마! 저 기지개 쭉 펴면서 인사드렸어요!',
-    '이삿짐 야무지게 싸고 있어요! 곧 만나요!',
+    '이삿짐 박스 하나씩 야무지게 정리하고 있어요!',
     '엄마 허리 많이 무거우시죠? 조금만 힘내세요!',
-    '두근두근! 엄마·아빠 얼굴 볼 날이 코앞이에요!',
+    '오늘 밤에도 엄마·아빠 만나는 꿈 꿀게요!',
+  ],
+  6: [
+    '두근두근! 엄마·아빠 얼굴 뵐 날이 정말 코앞이에요!',
+    '캐리어 지퍼 쓱 닫았어요! 출발 준비 거의 완료예요!',
+    '엄마, 40주 동안 저 키워 주셔서 정말 감사해요!',
+    '곧 두 손 꼭 잡으러 나갈게요! 조금만 기다려 주세요!',
   ],
 };
 
@@ -49,9 +67,9 @@ export const WEEKS_DATA: WeekData[] = [
     sizeFruit: '참깨',
     sizeMeasure: '약 2mm',
     bpmLabel: '착공중',
-    projectTitle: '1층 기초공사 착공!',
-    unlockHeadline: '노란 안전모 장착! 복쮸의 1층 기초공사가 시작됐어요!',
-    idleSpeech: '노란 안전모 장착 완료! 엄마 뱃속에 튼튼한 집 짓기 시작했어요!',
+    projectTitle: '1층 기초공사 본착공!',
+    unlockHeadline: '본격적인 1층 기초공사 돌입! 복쮸가 튼튼한 벽을 쌓기 시작했어요!',
+    idleSpeech: '안전모 단단히 눌러 썼어요! 엄마 뱃속에 튼튼한 1층 집 짓기 시작했어요!',
     idleAnnotation: '← 기초공사 착공!',
     devFact: '아기집이 자리 잡고 뇌·척수·심장의 기초 조직이 빠르게 분화하는 아주 중요한 시기예요.',
     momTip: '배가 콕콕거리거나 묵직하면 잠시 누워 쉬어 주세요. 정상적인 확장 신호예요.',
@@ -92,35 +110,35 @@ export const WEEKS_DATA: WeekData[] = [
     dadChance: '아내가 먹고 싶어 하는 새콤한 과일이나 시원한 간식 공수해 오기',
   },
 
-  // ===== 2단계: 젤리곰 골조·배관공사기 (8~12주 · 젤리곰 실루엣) =====
+  // ===== 2단계: 아늑한 벽돌방·골조기 (8~12주) =====
   {
     week: 8,
     stage: 2,
-    stageName: '젤리곰 골조공사기',
+    stageName: '벽돌방 골조공사기',
     trimester: 'early',
     silhouette: 'jellybear',
     sizeFruit: '라즈베리',
     sizeMeasure: '약 1.6cm',
     bpmLabel: '155 BPM',
-    projectTitle: '젤리곰 변신 완료!',
-    unlockHeadline: '짜잔! 복쮸가 귀여운 젤리곰 모습으로 변신했어요!',
-    idleSpeech: '엄마, 저 꼬리가 쏙 들어가고 귀여운 젤리곰 모양이 됐어요! 귀엽죠?',
-    idleAnnotation: '← 젤리곰 복쮸!',
-    devFact: '초음파에서 팔다리가 몽글몽글 보이는 사랑스러운 젤리곰 시기가 시작되었어요.',
+    projectTitle: '아늑한 벽돌방 골조 완성!',
+    unlockHeadline: '짜잔! 햇살 창문과 벽돌벽이 있는 2단계 방으로 업그레이드됐어요!',
+    idleSpeech: '엄마, 저 배냇저고리 입고 벽돌방으로 이사했어요! 팔다리도 몽글몽글 자랐어요!',
+    idleAnnotation: '← 아늑한 벽돌방!',
+    devFact: '팔과 다리가 몽글몽글 또렷해지며 아기다운 윤곽이 잡히기 시작하는 사랑스러운 시기예요.',
     momTip: '피곤함이 정점일 수 있어요. 졸릴 땐 눈치 보지 말고 꼭 낮잠을 주무세요.',
     dadChance: '주말 오전엔 아내를 깨우지 말고 푹 자게 두기',
   },
   {
     week: 9,
     stage: 2,
-    stageName: '젤리곰 골조공사기',
+    stageName: '벽돌방 골조공사기',
     trimester: 'early',
     silhouette: 'jellybear',
     sizeFruit: '체리',
     sizeMeasure: '약 2.3cm',
     bpmLabel: '165 BPM',
-    projectTitle: '젤리곰 팔다리 체조 개시',
-    unlockHeadline: '복쮸가 뱃속에서 팔다리를 꼼지락 움직이기 시작했어요!',
+    projectTitle: '팔다리 꼼지락 체조 개시',
+    unlockHeadline: '복쮸가 벽돌방에서 팔다리를 꼼지락 움직이기 시작했어요!',
     idleSpeech: '팔다리를 꼼지락꼼지락 흔들고 있어요! 엄마는 아직 못 느끼시겠지만 신나요!',
     idleAnnotation: '← 꼼지락 댄스!',
     devFact: '주요 장기들이 자리를 잡고, 태아가 스스로 작은 움직임을 시작하지만 아직 엄마에겐 느껴지지 않아요.',
@@ -130,7 +148,7 @@ export const WEEKS_DATA: WeekData[] = [
   {
     week: 10,
     stage: 2,
-    stageName: '젤리곰 골조공사기',
+    stageName: '벽돌방 골조공사기',
     trimester: 'early',
     silhouette: 'jellybear',
     sizeFruit: '딸기',
@@ -147,7 +165,7 @@ export const WEEKS_DATA: WeekData[] = [
   {
     week: 11,
     stage: 2,
-    stageName: '젤리곰 골조공사기',
+    stageName: '벽돌방 골조공사기',
     trimester: 'early',
     silhouette: 'jellybear',
     sizeFruit: '무화과',
@@ -164,7 +182,7 @@ export const WEEKS_DATA: WeekData[] = [
   {
     week: 12,
     stage: 2,
-    stageName: '젤리곰 골조공사기',
+    stageName: '벽돌방 골조공사기',
     trimester: 'early',
     silhouette: 'jellybear',
     sizeFruit: '자두',
@@ -172,7 +190,7 @@ export const WEEKS_DATA: WeekData[] = [
     bpmLabel: '158 BPM',
     projectTitle: '초기 대공사 1단계 완공!',
     unlockHeadline: '축하해요! 임신 초기 대공사를 무사히 마쳤어요!',
-    idleSpeech: '1단계 골조 공사 완공이에요! 엄마, 초기 증상 견디시느라 정말 고생 많으셨어요!',
+    idleSpeech: '벽돌방 골조 공사 완공이에요! 엄마, 초기 증상 견디시느라 정말 고생 많으셨어요!',
     idleAnnotation: '★ 초기 공사 완료!',
     devFact: '주요 기관 형성이 대부분 마무리되고, 슬슬 입덧과 초기 피로가 서서히 누그러지기 시작해요.',
     momTip: '안정기에 접어들며 컨디션이 나아져도 무리는 금물! 천천히 일상을 즐기세요.',
@@ -315,7 +333,7 @@ export const WEEKS_DATA: WeekData[] = [
     idleSpeech: '벌써 반환점이에요! 양수 수영장 개장 기념으로 뽀글뽀글 수영 중이에요!',
     idleAnnotation: '★ 절반 돌파 수영!',
     devFact: '전체 임신 기간의 딱 절반! 이제 머리부터 발끝까지 길이를 재며 태동이 점점 또렷해져요.',
-    momTip: '반환점 도달을 스스로 칭찬해 주세요! 정밀 초음파로 복쮸를 구석구석 만나는 시기예요.',
+    momTip: '반환점 도달을 스스로 칭찬해 주세요! 병원에서 복쮸의 건강한 모습을 구석구석 확인하는 시기예요.',
     dadChance: '임신 20주(반환점) 기념 케이크나 작은 꽃다발로 고마움 전하기',
   },
   {

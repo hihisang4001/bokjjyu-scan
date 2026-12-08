@@ -35,7 +35,9 @@ export type DoodleScene =
   | 'oilGate'
   | 'massage'
   | 'nightGym'
-  | 'rehearsal';
+  | 'rehearsal'
+  | 'sleep'
+  | 'seated';
 
 export type SoundKind =
   | 'click'

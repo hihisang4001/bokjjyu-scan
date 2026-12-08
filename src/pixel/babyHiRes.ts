@@ -1,6 +1,6 @@
 import type { DoodleScene, StageId } from '../types';
 
-export type BabyMood = 'normal' | 'happy' | 'working' | 'sleepy' | 'pout';
+export type BabyMood = 'normal' | 'happy' | 'working' | 'sleepy' | 'calm' | 'pout';
 
 export type BabyPose =
   | 'idle'
@@ -9,6 +9,8 @@ export type BabyPose =
   | 'happy'
   | 'workUp'
   | 'workHit'
+  | 'push'
+  | 'seated'
   | 'kick'
   | 'sleep'
   | 'swim';
@@ -16,8 +18,10 @@ export type BabyPose =
 export function getMoodForScene(scene: DoodleScene, isTapHappy: boolean): BabyMood {
   if (isTapHappy) return 'happy';
   switch (scene) {
-    case 'breathe':
+    case 'sleep':
       return 'sleepy';
+    case 'breathe':
+      return 'calm';
     case 'inspector':
     case 'radar':
     case 'elevator':
@@ -37,9 +41,12 @@ export function getMoodForScene(scene: DoodleScene, isTapHappy: boolean): BabyMo
     case 'feast':
     case 'milkCafe':
     case 'kick':
-    case 'nightGym':
+    case 'ramShare':
     case 'rehearsal':
+    case 'seated':
       return 'happy';
+    case 'nightGym':
+      return 'normal'; // "밤엔 제가 눈이 말똥해요!" -> 초롱초롱 말똥한 눈!
     default:
       return 'normal';
   }
@@ -49,6 +56,7 @@ export function getHatKind(
   stage: StageId,
   scene: DoodleScene
 ): 'helmet' | 'beret' | 'goggles' | 'headband' | 'party' {
+  if (scene === 'bubbles') return 'goggles';
   if (
     stage <= 2 ||
     scene === 'hammer' ||
@@ -65,7 +73,16 @@ export function getHatKind(
   return 'party';
 }
 
-// 100% 정수 픽셀 헬퍼 (절대 소수점 scale 없이 칼같이 선명한 도트 렌더링)
+export function shouldShowPacifier(
+  stage: StageId,
+  scene: DoodleScene,
+  mood: BabyMood
+): boolean {
+  if (mood === 'sleepy') return true;
+  return scene === 'idle' && mood === 'normal' && stage <= 4;
+}
+
+// 100% 정수 픽셀 헬퍼
 function r(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -78,9 +95,8 @@ function r(
   ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 }
 
-// ==================== 선명한 16비트 스타듀밸리 팔레트 ====================
 const C = {
-  out: '#361F17', // 칼같이 선명한 짙은 초코 외곽선
+  out: '#361F17',
   skinHi: '#FFEEE0',
   skin: '#FFD7BC',
   skinSh: '#EEA985',
@@ -124,15 +140,6 @@ function getOverallPalette(stage: StageId) {
   return { main: '#F5C642', sh: '#C98E14', hi: '#FFE899' };
 }
 
-/**
- * 단계별 정수 픽셀 성장치 (소수점 스케일 없이 100% 선명하게 키·체격 성장!)
- * - 1단계(4~7주): 쪼꼬미 아기 (키 +0px)
- * - 2단계(8~12주): +1px
- * - 3단계(13~19주): +3px
- * - 4단계(20~27주): +4px
- * - 5단계(28~35주): +6px
- * - 6단계(36~40주): +8px (든든한 만삭 복쮸!)
- */
 export function getIntegerGrowthMetrics(stage: StageId): {
   torsoExtraH: number;
   legExtraH: number;
@@ -159,26 +166,28 @@ function drawDetailedHat(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  hat: 'helmet' | 'beret' | 'goggles' | 'headband' | 'party'
+  hat: 'helmet' | 'beret' | 'goggles' | 'headband' | 'party',
+  chubbyExtra = 0
 ) {
+  const wAdd = chubbyExtra * 2;
   switch (hat) {
     case 'helmet': {
-      r(ctx, x + 9, y - 5, 14, 1, C.out);
-      r(ctx, x + 7, y - 4, 18, 1, C.out);
-      r(ctx, x + 6, y - 3, 20, 6, C.out);
-      r(ctx, x + 4, y + 3, 24, 3, C.out);
+      r(ctx, x + 9 - chubbyExtra, y - 5, 14 + wAdd, 1, C.out);
+      r(ctx, x + 7 - chubbyExtra, y - 4, 18 + wAdd, 1, C.out);
+      r(ctx, x + 6 - chubbyExtra, y - 3, 20 + wAdd, 6, C.out);
+      r(ctx, x + 4 - chubbyExtra, y + 3, 24 + wAdd, 3, C.out);
 
-      r(ctx, x + 9, y - 4, 14, 1, C.yel);
-      r(ctx, x + 7, y - 3, 18, 6, C.yel);
-      r(ctx, x + 9, y - 3, 5, 2, C.yelHi);
-      r(ctx, x + 8, y - 1, 3, 2, C.yelHi);
+      r(ctx, x + 9 - chubbyExtra, y - 4, 14 + wAdd, 1, C.yel);
+      r(ctx, x + 7 - chubbyExtra, y - 3, 18 + wAdd, 6, C.yel);
+      r(ctx, x + 9 - chubbyExtra, y - 3, 5, 2, C.yelHi);
+      r(ctx, x + 8 - chubbyExtra, y - 1, 3, 2, C.yelHi);
       r(ctx, x + 15, y - 5, 2, 7, C.yelSh);
       r(ctx, x + 15, y - 4, 1, 5, C.yelHi);
-      r(ctx, x + 7, y + 2, 18, 1, C.yelSh);
+      r(ctx, x + 7 - chubbyExtra, y + 2, 18 + wAdd, 1, C.yelSh);
 
-      r(ctx, x + 5, y + 3, 22, 2, C.yel);
-      r(ctx, x + 5, y + 4, 22, 1, C.yelSh);
-      r(ctx, x + 7, y + 3, 8, 1, C.yelHi);
+      r(ctx, x + 5 - chubbyExtra, y + 3, 22 + wAdd, 2, C.yel);
+      r(ctx, x + 5 - chubbyExtra, y + 4, 22 + wAdd, 1, C.yelSh);
+      r(ctx, x + 7 - chubbyExtra, y + 3, 8, 1, C.yelHi);
 
       r(ctx, x + 14, y - 1, 4, 3, C.white);
       r(ctx, x + 15, y, 2, 2, C.cor);
@@ -186,22 +195,22 @@ function drawDetailedHat(
     }
 
     case 'beret': {
-      r(ctx, x + 15, y - 6, 3, 2, C.out);
-      r(ctx, x + 16, y - 5, 1, 1, C.corSh);
-      r(ctx, x + 7, y - 4, 19, 1, C.out);
-      r(ctx, x + 5, y - 3, 23, 5, C.out);
-      r(ctx, x + 7, y + 2, 18, 2, C.out);
+      // 완벽 좌우 대칭 짝수 폭 (flipX 시 1px 튐 없음!)
+      r(ctx, x + 15, y - 6, 2, 2, C.out);
+      r(ctx, x + 7 - chubbyExtra, y - 4, 18 + wAdd, 1, C.out);
+      r(ctx, x + 5 - chubbyExtra, y - 3, 22 + wAdd, 5, C.out);
+      r(ctx, x + 7 - chubbyExtra, y + 2, 18 + wAdd, 2, C.out);
 
-      r(ctx, x + 8, y - 3, 17, 4, C.cor);
-      r(ctx, x + 6, y - 2, 21, 3, C.cor);
-      r(ctx, x + 9, y - 3, 6, 2, C.corHi);
-      r(ctx, x + 8, y + 1, 16, 2, C.corSh);
+      r(ctx, x + 8 - chubbyExtra, y - 3, 16 + wAdd, 4, C.cor);
+      r(ctx, x + 6 - chubbyExtra, y - 2, 20 + wAdd, 3, C.cor);
+      r(ctx, x + 9 - chubbyExtra, y - 3, 6, 2, C.corHi);
+      r(ctx, x + 8 - chubbyExtra, y + 1, 16 + wAdd, 2, C.corSh);
       break;
     }
 
     case 'goggles': {
-      r(ctx, x + 6, y + 1, 20, 4, C.out);
-      r(ctx, x + 7, y + 2, 18, 2, C.mintSh);
+      r(ctx, x + 6 - chubbyExtra, y + 1, 20 + wAdd, 4, C.out);
+      r(ctx, x + 7 - chubbyExtra, y + 2, 18 + wAdd, 2, C.mintSh);
 
       [x + 8, x + 17].forEach((lx) => {
         r(ctx, lx, y, 7, 6, C.out);
@@ -213,13 +222,15 @@ function drawDetailedHat(
     }
 
     case 'headband': {
-      r(ctx, x + 6, y + 2, 20, 4, C.out);
-      r(ctx, x + 7, y + 3, 18, 2, C.yel);
-      r(ctx, x + 9, y + 3, 6, 1, C.yelHi);
-      r(ctx, x + 26, y + 3, 4, 3, C.out);
-      r(ctx, x + 26, y + 4, 3, 1, C.yel);
-      r(ctx, x + 27, y + 5, 3, 2, C.out);
-      r(ctx, x + 27, y + 5, 2, 1, C.yelSh);
+      r(ctx, x + 6 - chubbyExtra, y + 2, 20 + wAdd, 4, C.out);
+      r(ctx, x + 7 - chubbyExtra, y + 3, 18 + wAdd, 2, C.yel);
+      r(ctx, x + 9 - chubbyExtra, y + 3, 6, 1, C.yelHi);
+      // 머리 바깥쪽 리본 매듭 꼬리
+      const knotX = x + 26 + chubbyExtra;
+      r(ctx, knotX, y + 3, 4, 3, C.out);
+      r(ctx, knotX, y + 4, 3, 1, C.yel);
+      r(ctx, knotX + 1, y + 5, 3, 2, C.out);
+      r(ctx, knotX + 1, y + 5, 2, 1, C.yelSh);
       break;
     }
 
@@ -252,7 +263,9 @@ function drawDetailedFace(
   showPacifier: boolean,
   chubbyExtra = 0
 ) {
-  // ===== 1. 동글동글 아기 귀 (좌/우) =====
+  const wAdd = chubbyExtra * 2;
+
+  // 귀
   r(ctx, x + 4 - chubbyExtra, y + 8, 4, 6, C.out);
   r(ctx, x + 5 - chubbyExtra, y + 9, 3, 4, C.skin);
   r(ctx, x + 6 - chubbyExtra, y + 10, 1, 2, C.earIn);
@@ -261,44 +274,38 @@ function drawDetailedFace(
   r(ctx, x + 24 + chubbyExtra, y + 9, 3, 4, C.skin);
   r(ctx, x + 25 + chubbyExtra, y + 10, 1, 2, C.earIn);
 
-  // ===== 2. 통통한 아기 두상 (성장할수록 볼살이 1~2px 더 통통해짐!) =====
-  const wAdd = chubbyExtra * 2;
+  // 두상
   r(ctx, x + 9 - chubbyExtra, y + 1, 14 + wAdd, 1, C.out);
   r(ctx, x + 7 - chubbyExtra, y + 2, 18 + wAdd, 2, C.out);
   r(ctx, x + 6 - chubbyExtra, y + 4, 20 + wAdd, 12, C.out);
   r(ctx, x + 7 - chubbyExtra, y + 16, 18 + wAdd, 2, C.out);
   r(ctx, x + 9 - chubbyExtra, y + 18, 14 + wAdd, 1, C.out);
 
-  // 피부 베이스
   r(ctx, x + 9 - chubbyExtra, y + 2, 14 + wAdd, 16, C.skin);
   r(ctx, x + 7 - chubbyExtra, y + 4, 18 + wAdd, 12, C.skin);
   r(ctx, x + 8 - chubbyExtra, y + 3, 16 + wAdd, 14, C.skin);
 
-  // 피부 하이라이트 (이마 & 볼)
   r(ctx, x + 10, y + 6, 12, 2, C.skinHi);
   r(ctx, x + 8, y + 12, 3, 2, C.skinHi);
   r(ctx, x + 21, y + 12, 3, 2, C.skinHi);
-
-  // 턱 음영
   r(ctx, x + 9 - chubbyExtra, y + 17, 14 + wAdd, 1, C.skinSh);
 
-  // ===== 3. 복슬복슬 아기 앞머리 (눈 위 1~2px 여백 확실히 분리!) =====
-  r(ctx, x + 9, y + 2, 14, 3, C.hairOut);
-  r(ctx, x + 8, y + 3, 16, 2, C.hair);
+  // 앞머리
+  r(ctx, x + 9 - chubbyExtra, y + 2, 14 + wAdd, 3, C.hairOut);
+  r(ctx, x + 8 - chubbyExtra, y + 3, 16 + wAdd, 2, C.hair);
   r(ctx, x + 11, y + 2, 4, 2, C.hairHi);
   r(ctx, x + 17, y + 3, 3, 1, C.hairHi);
-  // 짧은 귀여운 앞머리 가닥 (y+5..6까지만 내려와 눈과 안 겹침!)
   r(ctx, x + 11, y + 5, 2, 1, C.hair);
   r(ctx, x + 15, y + 5, 3, 2, C.hair);
   r(ctx, x + 16, y + 5, 1, 1, C.hairHi);
   r(ctx, x + 20, y + 5, 2, 1, C.hair);
 
-  // ===== 4. 발그레 볼터치 =====
+  // 볼터치
   r(ctx, x + 8, y + 13, 3, 2, C.blush);
   r(ctx, x + 21, y + 13, 3, 2, C.blush);
 
-  // ===== 5. 또렷한 눈 표정 (y = 9..12, 앞머리와 깨끗이 분리!) =====
-  if (mood === 'sleepy' || blink) {
+  // 눈 표정
+  if (mood === 'sleepy' || mood === 'calm' || blink) {
     r(ctx, x + 9, y + 11, 4, 1, C.eyeDark);
     r(ctx, x + 10, y + 12, 2, 1, C.eyeDark);
     r(ctx, x + 19, y + 11, 4, 1, C.eyeDark);
@@ -312,7 +319,6 @@ function drawDetailedFace(
     r(ctx, x + 19, y + 10, 1, 2, C.eyeDark);
     r(ctx, x + 22, y + 10, 1, 2, C.eyeDark);
   } else if (mood === 'pout') {
-    // 선명한 > < 찡긋 표정
     r(ctx, x + 9, y + 9, 2, 1, C.eyeDark);
     r(ctx, x + 11, y + 10, 2, 1, C.eyeDark);
     r(ctx, x + 9, y + 11, 2, 1, C.eyeDark);
@@ -321,7 +327,6 @@ function drawDetailedFace(
     r(ctx, x + 19, y + 10, 2, 1, C.eyeDark);
     r(ctx, x + 21, y + 11, 2, 1, C.eyeDark);
   } else {
-    // 초롱초롱 큰 아기 눈 (하이라이트 2개)
     [x + 9, x + 19].forEach((ex) => {
       r(ctx, ex, y + 9, 4, 4, C.eyeDark);
       r(ctx, ex + 1, y + 12, 2, 1, C.eyeIris);
@@ -336,14 +341,17 @@ function drawDetailedFace(
     }
   }
 
-  // ===== 6. 작은 단추 코 & 입 / 쪽쪽이 =====
+  // 코 & 입 / 쪽쪽이
   r(ctx, x + 15, y + 12, 2, 1, C.skinSh);
 
-  if (showPacifier && (mood === 'normal' || mood === 'sleepy')) {
+  if (showPacifier) {
     r(ctx, x + 13, y + 14, 6, 4, C.out);
     r(ctx, x + 14, y + 15, 4, 2, C.mint);
     r(ctx, x + 15, y + 15, 2, 2, C.yel);
     r(ctx, x + 15, y + 16, 2, 1, C.yelHi);
+  } else if (mood === 'calm') {
+    // 후~ 천천히 숨 내쉬는 동그란 입
+    r(ctx, x + 15, y + 14, 2, 2, C.mouth);
   } else if (mood === 'happy') {
     r(ctx, x + 14, y + 14, 4, 3, C.mouth);
     r(ctx, x + 15, y + 15, 2, 2, C.mouthIn);
@@ -361,15 +369,10 @@ function drawDetailedFace(
   }
 }
 
-/**
- * 100% 정수 픽셀 16비트 도트 아기 '복쮸' 렌더러 (흐림 제로 · 단계별 실제 키/체격/의상 성장!)
- * 기준점: footY = 발바닥이 닿는 Y 좌표 (주차가 커질수록 발바닥을 고정한 채 위로 쑥쑥 자람!)
- */
 export function drawHiResBaby(
   ctx: CanvasRenderingContext2D,
   x: number,
   footY: number,
-  _week: number,
   stage: StageId,
   scene: DoodleScene,
   pose: BabyPose,
@@ -381,13 +384,10 @@ export function drawHiResBaby(
   const hat = getHatKind(stage, scene);
   const ov = getOverallPalette(stage);
   const g = getIntegerGrowthMetrics(stage);
-
-  // 발바닥(footY) 기준으로 전체 키(35 + torsoExtraH + legExtraH)만큼 위로 자동 정렬!
   const totalH = 35 + g.torsoExtraH + g.legExtraH;
   const ry = Math.round(footY - totalH);
 
   ctx.save();
-  // 정수 -1 반전만 사용 (절대 소수점 scale 없음!)
   if (flipX) {
     ctx.translate(rx + 32, ry);
     ctx.scale(-1, 1);
@@ -395,7 +395,7 @@ export function drawHiResBaby(
     ctx.translate(rx, ry);
   }
 
-  // ===== 1) 꿀잠 자는 복쮸 =====
+  // ===== 1) 꿀잠 자는 복쮸 (중·후기 낮잠 변형 등) =====
   if (pose === 'sleep') {
     const sy = g.torsoExtraH + g.legExtraH;
     r(ctx, 1, 19 + sy, 14, 11, C.out);
@@ -421,16 +421,31 @@ export function drawHiResBaby(
   // ===== 2) 수영장 튜브 탄 복쮸 =====
   if (pose === 'swim') {
     const sy = g.torsoExtraH + g.legExtraH;
-    drawDetailedFace(ctx, 0, 1 + sy, mood, blink, false, g.cheekExtraW > 0 ? 1 : 0);
-    drawDetailedHat(ctx, 0, 1 + sy, 'goggles');
+    const swimChubby = g.cheekExtraW > 0 ? 1 : 0;
+    drawDetailedFace(ctx, 0, 1 + sy, mood, blink, false, swimChubby);
+    if (stage >= 4) {
+      r(ctx, 6 - swimChubby, 6 + sy, 2, 4, C.hair);
+      r(ctx, 24 + swimChubby, 6 + sy, 2, 4, C.hair);
+    }
+    drawDetailedHat(ctx, 0, 1 + sy, 'goggles', swimChubby);
 
     r(ctx, 9, 19 + sy, 14, 6, C.out);
     r(ctx, 10, 20 + sy, 12, 5, C.shirt);
 
-    r(ctx, 4, 20 + sy, 6, 4, C.out);
-    r(ctx, 5, 21 + sy, 4, 2, C.skin);
-    r(ctx, 22, 20 + sy, 6, 4, C.out);
-    r(ctx, 23, 21 + sy, 4, 2, C.skin);
+    // 탭해서 신났을 땐 양팔 만세!
+    if (mood === 'happy') {
+      r(ctx, 3, 15 + sy, 5, 7, C.out);
+      r(ctx, 4, 16 + sy, 3, 2, C.skin);
+      r(ctx, 4, 18 + sy, 3, 3, C.shirt);
+      r(ctx, 24, 15 + sy, 5, 7, C.out);
+      r(ctx, 25, 16 + sy, 3, 2, C.skin);
+      r(ctx, 25, 18 + sy, 3, 3, C.shirt);
+    } else {
+      r(ctx, 4, 20 + sy, 6, 4, C.out);
+      r(ctx, 5, 21 + sy, 4, 2, C.skin);
+      r(ctx, 22, 20 + sy, 6, 4, C.out);
+      r(ctx, 23, 21 + sy, 4, 2, C.skin);
+    }
 
     r(ctx, 3, 23 + sy, 26, 8, C.out);
     r(ctx, 4, 24 + sy, 24, 6, C.yel);
@@ -442,19 +457,27 @@ export function drawHiResBaby(
     return;
   }
 
-  // ===== 3) 서 있는 / 걷는 / 작업하는 / 발차기 (정수 픽셀 성장 반영!) =====
-  const bob = pose === 'walkA' || pose === 'walkB' ? -1 : 0;
+  // ===== 3) 서 있는 / 걷는 / 작업 / 밀기 / 착석 / 발차기 =====
+  const bob = pose === 'walkA' || pose === 'walkB' ? -1 : pose === 'seated' ? 4 : 0;
   const torsoY = 20 + bob;
   const torsoH = 10 + g.torsoExtraH;
   const legY = torsoY + torsoH - 1;
   const legH = 6 + g.legExtraH;
-  const bodyPad = stage >= 5 ? 1 : 0; // 후기엔 몸통도 2px 더 통통!
+  const bodyPad = stage >= 5 ? 1 : 0;
 
-  // -- 다리 & 맨발 --
   const legColor = stage === 1 ? '#E8CCA2' : stage === 2 ? C.white : ov.main;
   const legShade = stage === 1 ? '#D4B082' : stage === 2 ? '#D8E3EC' : ov.sh;
 
-  if (pose === 'walkA') {
+  // -- 다리 --
+  if (pose === 'seated') {
+    // 바닥에 톡 주저앉아 두 발 앞으로 뻗은 귀여운 착석 자세!
+    r(ctx, 5, legY - 2, 9, 5, C.out);
+    r(ctx, 6, legY - 1, 5, 3, legColor);
+    r(ctx, 6, legY - 1, 3, 3, C.skin);
+    r(ctx, 18, legY - 2, 9, 5, C.out);
+    r(ctx, 21, legY - 1, 5, 3, legColor);
+    r(ctx, 23, legY - 1, 3, 3, C.skin);
+  } else if (pose === 'walkA') {
     r(ctx, 9, legY, 6, legH, C.out);
     r(ctx, 10, legY, 4, legH - 3, legColor);
     r(ctx, 10, legY + legH - 3, 4, 2, C.skin);
@@ -487,20 +510,18 @@ export function drawHiResBaby(
     });
   }
 
-  // -- 몸통 (단계별 의상 + 정수 높이 성장!) --
+  // -- 몸통 --
   const bx0 = 8 - bodyPad;
   const bw = 16 + bodyPad * 2;
   r(ctx, bx0, torsoY, bw, torsoH, C.out);
 
   if (stage === 1) {
-    // 1단계(4~7주): 쪼꼬미 포근 속싸개(포대기) + 노란 리본 띠
     r(ctx, bx0 + 1, torsoY + 1, bw - 2, torsoH - 2, '#FFF2D6');
     r(ctx, bx0 + 1, torsoY + 1, bw - 2, 2, '#FFE0B5');
     r(ctx, bx0 + 1, torsoY + torsoH - 3, bw - 2, 2, '#E8CCA2');
     r(ctx, bx0 + 3, torsoY + 2, bw - 6, 2, C.yel);
     r(ctx, 15, torsoY + 5, 2, 2, C.cor);
   } else if (stage === 2) {
-    // 2단계(8~12주): 크림 배냇저고리 + 몽글몽글 기저귀
     r(ctx, bx0 + 1, torsoY + 1, bw - 2, torsoH - 5, C.shirt);
     r(ctx, bx0 + 1, torsoY + torsoH - 4, bw - 2, 3, C.white);
     r(ctx, bx0 + 1, torsoY + torsoH - 2, bw - 2, 1, '#D8E3EC');
@@ -508,7 +529,6 @@ export function drawHiResBaby(
     r(ctx, bx0 + bw - 4, torsoY + torsoH - 4, 2, 2, C.yel);
     r(ctx, 15, torsoY + 3, 2, 2, C.cor);
   } else {
-    // 3~6단계(13~40주): 쑥쑥 자란 멜빵 우주복!
     r(ctx, bx0 + 1, torsoY + 1, bw - 2, torsoH - 2, C.shirt);
     r(ctx, bx0 + 1, torsoY + 5, bw - 2, torsoH - 6, ov.main);
     r(ctx, bx0 + 3, torsoY + 1, bw - 6, 5, ov.main);
@@ -521,17 +541,27 @@ export function drawHiResBaby(
     r(ctx, 15, torsoY + 6, 2, 2, C.cor);
   }
 
-  // -- 팔 (정수 픽셀) --
+  // -- 팔 (완벽 좌우 대칭!) --
   const armL = bx0 - 4;
   const armR = bx0 + bw - 1;
   if (pose === 'happy') {
+    // 왼팔 [armL-1, armL+4), 오른팔 [armR+1, armR+6) => 합 32 완벽 대칭!
     r(ctx, armL - 1, torsoY - 4, 5, 7, C.out);
-    r(ctx, armL, torsoY - 1, 4, 3, C.shirt);
+    r(ctx, armL, torsoY - 1, 3, 3, C.shirt);
     r(ctx, armL, torsoY - 3, 3, 2, C.skin);
 
-    r(ctx, armR, torsoY - 4, 5, 7, C.out);
-    r(ctx, armR, torsoY - 1, 4, 3, C.shirt);
-    r(ctx, armR + 1, torsoY - 3, 3, 2, C.skin);
+    r(ctx, armR + 1, torsoY - 4, 5, 7, C.out);
+    r(ctx, armR + 2, torsoY - 1, 3, 3, C.shirt);
+    r(ctx, armR + 2, torsoY - 3, 3, 2, C.skin);
+  } else if (pose === 'push') {
+    // 양옆 벽을 영차영차 밀어내는 포즈!
+    r(ctx, armL - 3, torsoY + 1, 8, 5, C.out);
+    r(ctx, armL + 1, torsoY + 2, 3, 3, C.shirt);
+    r(ctx, armL - 2, torsoY + 2, 3, 3, C.skin);
+
+    r(ctx, armR, torsoY + 1, 8, 5, C.out);
+    r(ctx, armR + 1, torsoY + 2, 3, 3, C.shirt);
+    r(ctx, armR + 4, torsoY + 2, 3, 3, C.skin);
   } else if (pose === 'workUp') {
     r(ctx, armL, torsoY + 1, 5, 6, C.out);
     r(ctx, armL + 1, torsoY + 2, 3, 2, C.shirt);
@@ -559,20 +589,20 @@ export function drawHiResBaby(
     r(ctx, armR + 1, torsoY + 4 - lShift, 3, 2, C.skin);
   }
 
-  // -- 얼굴 & 단계별 모자 --
-  const showPacifier = scene === 'idle' && mood === 'normal' && stage <= 4;
+  // -- 얼굴 & 단계별 모자 (chubbyExtra 반영!) --
+  const showPacifier = shouldShowPacifier(stage, scene, mood);
   drawDetailedFace(ctx, 0, 2 + bob, mood, blink, showPacifier, g.cheekExtraW);
   if (stage >= 4) {
     r(ctx, 6 - g.cheekExtraW, 7 + bob, 2, 4, C.hair);
     r(ctx, 24 + g.cheekExtraW, 7 + bob, 2, 4, C.hair);
   }
-  drawDetailedHat(ctx, 0, 2 + bob, hat);
+  drawDetailedHat(ctx, 0, 2 + bob, hat, g.cheekExtraW);
 
   ctx.restore();
 }
 
 /**
- * 스타듀밸리식 대화창 전용 48 x 48 클로즈업 아기 얼굴 초상화 (100% 정수 픽셀!)
+ * 스타듀밸리식 대화창 전용 48 x 48 클로즈업 아기 얼굴 초상화 (캔버스 아기와 100% 동기화!)
  */
 export function drawBabyPortrait48(
   ctx: CanvasRenderingContext2D,
@@ -588,11 +618,13 @@ export function drawBabyPortrait48(
   const bgColor =
     mood === 'sleepy'
       ? '#DCE9F2'
-      : mood === 'pout'
-        ? '#FCE4E1'
-        : mood === 'happy'
-          ? '#FFF3C9'
-          : '#F7EBD5';
+      : mood === 'calm'
+        ? '#DFF5EE'
+        : mood === 'pout'
+          ? '#FCE4E1'
+          : mood === 'happy'
+            ? '#FFF3C9'
+            : '#F7EBD5';
   r(ctx, 0, 0, 48, 48, bgColor);
 
   r(ctx, 4, 5, 2, 2, '#FFFFFF');
@@ -632,7 +664,7 @@ export function drawBabyPortrait48(
   r(ctx, 36, 22, 5, 7, C.skin);
   r(ctx, 37, 24, 2, 3, C.earIn);
 
-  // 통통한 아기 얼굴
+  // 얼굴
   r(ctx, 14, 11, 20, 2, C.out);
   r(ctx, 11, 13, 26, 2, C.out);
   r(ctx, 10, 15, 28, 19, C.out);
@@ -648,7 +680,7 @@ export function drawBabyPortrait48(
   r(ctx, 31, 28, 4, 2, C.skinHi);
   r(ctx, 14, 35, 20, 2, C.skinSh);
 
-  // 곱슬 앞머리 (눈 위 여백 깔끔하게 확보!)
+  // 앞머리 + 4~6단계 구레나룻(옆머리) 동기화
   r(ctx, 13, 12, 22, 4, C.hairOut);
   r(ctx, 12, 14, 24, 3, C.hair);
   r(ctx, 16, 13, 6, 2, C.hairHi);
@@ -657,6 +689,10 @@ export function drawBabyPortrait48(
   r(ctx, 22, 17, 5, 3, C.hair);
   r(ctx, 24, 17, 2, 2, C.hairHi);
   r(ctx, 30, 17, 3, 2, C.hair);
+  if (stage >= 4) {
+    r(ctx, 11, 18, 3, 6, C.hair);
+    r(ctx, 34, 18, 3, 6, C.hair);
+  }
 
   // 볼터치
   r(ctx, 13, 28, 6, 3, C.blush);
@@ -664,8 +700,8 @@ export function drawBabyPortrait48(
   r(ctx, 29, 28, 6, 3, C.blush);
   r(ctx, 30, 27, 4, 1, C.blushSoft);
 
-  // 눈 (y = 22..27, 앞머리와 깨끗이 분리!)
-  if (mood === 'sleepy' || blink) {
+  // 눈
+  if (mood === 'sleepy' || mood === 'calm' || blink) {
     r(ctx, 14, 25, 6, 2, C.eyeDark);
     r(ctx, 15, 26, 4, 1, C.eyeDark);
     r(ctx, 28, 25, 6, 2, C.eyeDark);
@@ -701,22 +737,29 @@ export function drawBabyPortrait48(
     }
   }
 
-  // 코 & 입
+  // 코 & 입 (쪽쪽이 조건 통일 + pout 말하기 지원!)
   r(ctx, 23, 27, 2, 2, C.skinSh);
+  const portraitPacifier = shouldShowPacifier(stage, scene, mood) && !talkOpen;
 
-  if (mood === 'sleepy') {
+  if (portraitPacifier) {
     r(ctx, 20, 30, 8, 5, C.out);
     r(ctx, 21, 31, 6, 3, C.mint);
     r(ctx, 22, 31, 4, 3, C.yel);
     r(ctx, 23, 32, 2, 2, C.yelHi);
+  } else if (mood === 'calm') {
+    r(ctx, 22, 31, 4, talkOpen ? 3 : 2, C.mouth);
+    r(ctx, 23, 31, 2, 1, C.mouthIn);
+  } else if (talkOpen) {
+    r(ctx, 21, 30, 6, 4, C.mouth);
+    r(ctx, 22, 31, 4, 3, C.mouthIn);
+    r(ctx, 22, 30, 4, 1, C.white);
   } else if (mood === 'pout') {
     r(ctx, 21, 32, 2, 1, C.mouth);
     r(ctx, 23, 31, 2, 1, C.mouth);
     r(ctx, 25, 32, 2, 1, C.mouth);
-  } else if (mood === 'happy' || talkOpen) {
+  } else if (mood === 'happy') {
     r(ctx, 21, 30, 6, 4, C.mouth);
     r(ctx, 22, 31, 4, 3, C.mouthIn);
-    r(ctx, 22, 30, 4, 1, C.white);
   } else if (mood === 'working') {
     r(ctx, 21, 31, 6, 2, C.mouth);
     r(ctx, 24, 32, 3, 3, C.cor);
@@ -726,7 +769,7 @@ export function drawBabyPortrait48(
     r(ctx, 26, 31, 1, 1, C.mouth);
   }
 
-  // 모자
+  // 모자 (머리띠 리본 꼬리까지 동기화!)
   if (hat === 'helmet') {
     r(ctx, 14, 3, 20, 2, C.out);
     r(ctx, 11, 5, 26, 2, C.out);
@@ -743,7 +786,7 @@ export function drawBabyPortrait48(
     r(ctx, 21, 8, 6, 4, C.white);
     r(ctx, 23, 9, 2, 2, C.cor);
   } else if (hat === 'beret') {
-    r(ctx, 23, 3, 3, 3, C.out);
+    r(ctx, 23, 3, 2, 3, C.out);
     r(ctx, 10, 6, 28, 7, C.out);
     r(ctx, 11, 7, 26, 5, C.cor);
     r(ctx, 14, 7, 8, 2, C.corHi);
@@ -761,6 +804,10 @@ export function drawBabyPortrait48(
     r(ctx, 10, 12, 28, 5, C.out);
     r(ctx, 11, 13, 26, 3, C.yel);
     r(ctx, 14, 13, 8, 1, C.yelHi);
+    r(ctx, 38, 13, 5, 4, C.out);
+    r(ctx, 38, 14, 4, 2, C.yel);
+    r(ctx, 40, 16, 4, 3, C.out);
+    r(ctx, 40, 17, 3, 1, C.yelSh);
   } else {
     r(ctx, 22, 1, 4, 4, C.out);
     r(ctx, 23, 2, 2, 2, C.cor);
@@ -773,6 +820,7 @@ export function drawBabyPortrait48(
     r(ctx, 21, 7, 2, 4, C.yelHi);
   }
 
+  // 상태 미니 이모티콘 (sleepy에만 Z, calm엔 평온 민트 반짝!)
   if (mood === 'happy') {
     r(ctx, 39, 5, 2, 2, C.cor);
     r(ctx, 42, 5, 2, 2, C.cor);
@@ -784,5 +832,8 @@ export function drawBabyPortrait48(
     r(ctx, 41, 6, 1, 1, C.out);
     r(ctx, 40, 7, 1, 1, C.out);
     r(ctx, 39, 8, 4, 1, C.out);
+  } else if (mood === 'calm') {
+    r(ctx, 40, 6, 3, 1, C.mintSh);
+    r(ctx, 41, 5, 1, 3, C.mintSh);
   }
 }

@@ -23,15 +23,17 @@ function drawWoodFloor(ctx: CanvasRenderingContext2D, topY: number, main: string
   ctx.fillStyle = line;
   ctx.fillRect(0, topY + 2, PIXEL_W, 1);
 
-  // 마루 판자 줄무늬
+  // 마루 판자 줄무늬 (100% 정수 행 인덱스 — 소수점 블러 방지!)
+  let rowIdx = 0;
   for (let y = topY + 8; y < PIXEL_H; y += 7) {
     ctx.fillStyle = line;
     ctx.fillRect(0, y, PIXEL_W, 1);
-    const offset = ((y / 7) % 2) * 18;
+    const offset = (rowIdx % 2) * 18;
     for (let x = offset; x < PIXEL_W; x += 36) {
       ctx.fillStyle = dark;
       ctx.fillRect(x, y - 6, 1, 6);
     }
+    rowIdx++;
   }
 }
 
@@ -131,13 +133,13 @@ export function drawPixelRoom(
         ctx.fillRect(x, 7, 8, 3);
       }
 
-      // 좌우 목재 비계 기둥
+      // 좌우 목재 비계 기둥 (좌측 벽 끝 x=0..3 배치 → 성장 눈금표 x=5..10과 완벽 분리!)
       ctx.fillStyle = '#8C5938';
-      ctx.fillRect(6, 10, 5, floorY - 10);
-      ctx.fillRect(PIXEL_W - 11, 10, 5, floorY - 10);
+      ctx.fillRect(0, 10, 4, floorY - 10);
+      ctx.fillRect(PIXEL_W - 5, 10, 5, floorY - 10);
       ctx.fillStyle = '#B57B50';
-      ctx.fillRect(7, 10, 2, floorY - 10);
-      ctx.fillRect(PIXEL_W - 10, 10, 2, floorY - 10);
+      ctx.fillRect(1, 10, 2, floorY - 10);
+      ctx.fillRect(PIXEL_W - 4, 10, 2, floorY - 10);
 
       // 흔들리는 작업등 (따뜻한 빛)
       const sway = Math.round(Math.sin(t * 1.8) * 1.5);
@@ -181,7 +183,7 @@ export function drawPixelRoom(
     }
 
     case 2: {
-      // ===== 2단계 (8~12주): 젤리곰 벽돌방 =====
+      // ===== 2단계 (8~12주): 아늑한 벽돌방 =====
       drawBrickWall(ctx, floorY, '#FAEAD2', '#F4DFC2', '#E5CBB0');
       drawGarland(ctx, 8, ['#FF8E9B', '#F5C23B', '#7EE0C3']);
       drawWindow(ctx, 20, 22, isNightMode, t);
@@ -323,22 +325,22 @@ export function drawPixelRoom(
       drawGarland(ctx, 6, ['#FF8E9B', '#F5C23B', '#7EE0C3', '#7AC7E8']);
       drawWindow(ctx, 16, 20, isNightMode, t);
 
-      // 오른쪽 따뜻한 나무 출발 현관문!
+      // 오른쪽 따뜻한 나무 출발 현관문! (x=124..151)
       ctx.fillStyle = '#5C4033';
-      ctx.fillRect(120, 26, 28, 46);
+      ctx.fillRect(124, 26, 28, 46);
       ctx.fillStyle = '#C98A54';
-      ctx.fillRect(122, 28, 24, 44);
+      ctx.fillRect(126, 28, 24, 44);
       ctx.fillStyle = '#B07442';
-      ctx.fillRect(125, 32, 18, 16);
-      ctx.fillRect(125, 52, 18, 16);
+      ctx.fillRect(129, 32, 18, 16);
+      ctx.fillRect(129, 52, 18, 16);
       // 금색 문고리
       ctx.fillStyle = '#F5C23B';
-      ctx.fillRect(125, 49, 3, 3);
+      ctx.fillRect(129, 49, 3, 3);
 
       drawWoodFloor(ctx, floorY, '#E2B686', '#C99B6B', '#7A4E31');
 
       // 문 앞 노란 캐리어 & 화분
-      drawSprite(ctx, PROP_SUITCASE, 104, 65, BASE_PALETTE);
+      drawSprite(ctx, PROP_SUITCASE, 108, 65, BASE_PALETTE);
       drawSprite(ctx, PROP_PLANT, 10, 64, BASE_PALETTE);
 
       // 축하 콘페티 픽셀

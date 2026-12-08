@@ -35,12 +35,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   if (!open) return null;
 
+  const minEdd = computeEddFromCurrentGA(40, 0);
+  const maxEdd = computeEddFromCurrentGA(4, 0);
+
   const handleApply = () => {
     if (mode === 'ga') {
       const computed = computeEddFromCurrentGA(gaWeeks, gaDays);
       onSaveEdd(computed);
     } else if (eddInput) {
-      onSaveEdd(eddInput);
+      const clamped = eddInput < minEdd ? minEdd : eddInput > maxEdd ? maxEdd : eddInput;
+      onSaveEdd(clamped);
     }
     onClose();
   };
@@ -128,6 +132,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 id="edd-date-input"
                 type="date"
                 className="date-input"
+                min={minEdd}
+                max={maxEdd}
                 value={eddInput}
                 onChange={(e) => setEddInput(e.target.value)}
               />

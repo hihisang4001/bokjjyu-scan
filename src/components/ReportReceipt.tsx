@@ -69,7 +69,7 @@ export const ReportReceipt: React.FC<ReportReceiptProps> = ({
           SIGNAL REPORT · {activeSymptom.emoji} {activeSymptom.shortLabel}
         </span>
         <button type="button" className="reset-pill-btn" onClick={onResetSymptom}>
-          <RotateCcw size={12} /> 기본 관찰
+          <RotateCcw size={12} /> 방으로 돌아가기
         </button>
       </div>
 
