@@ -35,6 +35,19 @@ export const WEEKLY_PHOTO_ALBUM: WeeklyPhotoItem[] = [
     ],
   },
   {
+    id: 'w06_ultrasound_album',
+    src: './photos/w06_ultrasound_album.png',
+    title: '복쮸의 첫 초음파 앨범',
+    subtitle: '귀여운 아기 양 표지에 차곡차곡 모으는 복쮸의 성장 기록',
+    plaque: 'ADORABLE SHEEP · 복쮸의 소중한 초음파 앨범',
+    speeches: [
+      '우와! 초록빛 귀여운 아기 양이 그려진 제 전용 초음파 앨범이에요! 방 벽에 예쁘게 걸어 뒀어요!',
+      '“ADORABLE SHEEP” 앨범에 제가 커 가는 모습이 한 장씩 차곡차곡 채워질 생각에 벌써 두근거려요!',
+      '엄마 아빠가 제 초음파 사진들 소중히 모아 두려고 준비해 주신 앨범이라 볼 때마다 마음이 몽글몽글해요!',
+      '빈 페이지가 제 귀여운 사진들로 가득 찰 때까지 건강하고 씩씩하게 자랄게요! 다음 초음파도 기대해 주세요!',
+    ],
+  },
+  {
     id: 'w06_rice_wish',
     src: './photos/w06_rice_wish.png',
     title: '“건강한 아기” 축원미 기도',
@@ -128,13 +141,13 @@ export const WEEKLY_PHOTO_ALBUM: WeeklyPhotoItem[] = [
 ];
 
 // 4~40주차(총 37주) 중 각 주차에 어울리는 가족사진 자동 매핑
-// - 4~12주: 9장의 소중한 추억 사진이 매주 하나씩 순서대로 등장!
-// - 13~40주: 9장의 사진이 매주 번갈아 걸리며, 20주(실내 수영장 오픈)에는 아쿠아리움, 40주(완공)에는 첫 아기집 사진 매칭!
+// - 4~13주: 10장의 소중한 추억 사진이 매주 하나씩 순서대로 등장!
+// - 14~40주: 10장의 사진이 매주 번갈아 걸리며, 20주(실내 수영장 오픈)에는 아쿠아리움, 40주(완공)에는 첫 아기집 사진 매칭!
 export function getWeeklyPhoto(week: number): WeeklyPhotoItem {
   const clamped = Math.max(4, Math.min(40, Math.round(week)));
 
   if (clamped === 20) {
-    return WEEKLY_PHOTO_ALBUM[6]; // 4단계 뱃속 수영장 오픈 -> 아쿠아리움 물고기 사진!
+    return WEEKLY_PHOTO_ALBUM.find((item) => item.id === 'w10_aquarium') ?? WEEKLY_PHOTO_ALBUM[7]; // 4단계 뱃속 수영장 오픈 -> 아쿠아리움 물고기 사진!
   }
   if (clamped === 40) {
     return WEEKLY_PHOTO_ALBUM[1]; // 40주 완공 -> 첫 아기집 사진으로 감동의 수미상관!
