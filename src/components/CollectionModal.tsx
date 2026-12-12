@@ -1,0 +1,306 @@
+import { useEffect, useRef, useState } from 'react';
+import { Coins, X } from 'lucide-react';
+import {
+  CATALOG,
+  equip,
+  FISH,
+  findItem,
+  previousOutfits,
+  type Collectible,
+  type Collection,
+  type Shelf,
+} from '../data/collection';
+import { ROOMS } from '../data/playroom';
+import { WEEKLY_PHOTO_ALBUM } from '../data/weeklyPhotos';
+import type { WeekData } from '../types';
+import { drawPixelRoom } from '../pixel/rooms';
+import { drawHiResBaby } from '../pixel/babyHiRes';
+import { drawDisplay } from '../pixel/collectionArt';
+import { CollectibleIcon } from './CollectibleIcon';
+import { scannerSound } from '../utils/sound';
+
+const tabs = {
+  outfit: '옷장',
+  decor: '가구',
+  paper: '벽지',
+  frame: '액자',
+  doll: '인형',
+  fish: '물고기',
+  photos: '사진',
+};
+type Tab = keyof typeof tabs;
+
+function Preview({
+  week,
+  collection,
+  item,
+}: {
+  week: WeekData;
+  collection: Collection;
+  item: Collectible;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = ref.current?.getContext('2d');
+    if (!ctx) return;
+    const trial = { ...collection, equipped: { ...collection.equipped, [item.shelf]: item.id } };
+    drawPixelRoom(ctx, week.week, week.stage, 1, false, false, trial.equipped.paper);
+    drawDisplay(ctx, trial, ROOMS[week.week], 0);
+    const outfit = item.outfit ?? findItem(collection.wear[week.week])?.outfit ?? ROOMS[week.week].outfit;
+    drawHiResBaby(
+      ctx,
+      64,
+      123,
+      week.stage,
+      'idle',
+      week.stage === 4 ? 'swim' : 'happy',
+      'happy',
+      false,
+      false,
+      outfit
+    );
+  }, [week, collection, item]);
+  return item.shelf === 'frame' ? (
+    <CollectibleIcon item={item} />
+  ) : (
+    <canvas className="try-room" width={160} height={144} ref={ref} aria-label="미리 꾸며 본 방" />
+  );
+}
+
+export function CollectionModal({
+  collection,
+  week,
+  unlockedWeek,
+  onChange,
+  onClose,
+  onGame,
+  onPlay,
+}: {
+  collection: Collection;
+  week: WeekData;
+  unlockedWeek: number;
+  onChange: (next: Collection) => void;
+  onClose: () => void;
+  onGame: () => void;
+  onPlay: (id: string) => void;
+}) {
+  const [tab, setTab] = useState<Tab>('outfit');
+  const [showPast, setShowPast] = useState(() => !!findItem(collection.wear[week.week])?.fromWeek);
+  const [choice, setChoice] = useState<string>();
+  const [feedback, setFeedback] = useState('');
+  const list = useRef<HTMLDivElement>(null);
+  const past = previousOutfits(week.week, unlockedWeek);
+  const weekly = showPast && tab === 'outfit' && past.length > 0;
+  const items = weekly ? past : CATALOG.filter((i) => i.shelf === tab);
+  const owned = (i: Collectible) => !!i.fromWeek || collection.owned.includes(i.id);
+  const active = (i: Collectible) =>
+    (i.shelf === 'outfit' ? collection.wear[week.week] : collection.equipped[i.shelf]) === i.id;
+  const selected =
+    items.find((i) => i.id === choice) ?? items.find(active) ?? items.find(owned) ?? items[0];
+  const isWorn = selected && active(selected);
+  const buying = selected && !owned(selected);
+  const canBuy = selected && (selected.price ?? Infinity) <= collection.coins;
+  const photos = WEEKLY_PHOTO_ALBUM.filter((p) => collection.photos.includes(p.id));
+
+  function apply(item: Collectible) {
+    const next = equip(collection, week.week, item, unlockedWeek);
+    if (next === collection) return;
+    onChange(next);
+    scannerSound.play(owned(item) ? 'click' : 'unlock');
+    setFeedback(
+      active(item)
+        ? '기본 모습으로 돌아왔어요.'
+        : item.shelf === 'outfit'
+          ? week.week + '주 옷으로 입었어요!'
+          : '방에 놓았어요!'
+    );
+  }
+  function label(shelf: Shelf) {
+    if (shelf === 'outfit') return '입기';
+    if (shelf === 'frame' || shelf === 'paper') return '적용하기';
+    return '방에 놓기';
+  }
+  return (
+    <div
+      className="modal-backdrop arcade-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="방 꾸미기"
+      onClick={onClose}
+    >
+      <section className="modal-sheet closet" onClick={(e) => e.stopPropagation()}>
+        <header className="modal-header">
+          <h3>복쮸네 꾸미기</h3>
+          <span className="arc-cash">
+            <Coins size={15} /> {collection.coins}
+          </span>
+          <button type="button" className="icon-close-btn" onClick={onClose} aria-label="닫기">
+            <X size={17} />
+          </button>
+        </header>
+        <div className="shop-tabs">
+          {(Object.keys(tabs) as Tab[]).map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={tab === t}
+              onClick={() => {
+                setTab(t);
+                setChoice(undefined);
+                setFeedback('');
+                if (list.current) list.current.scrollTop = 0;
+              }}
+            >
+              {tabs[t]}
+            </button>
+          ))}
+        </div>
+        {selected ? (
+          <div className="try-box" aria-live="polite">
+            <Preview week={week} collection={collection} item={selected} />
+            <div>
+              <strong>{selected.name}</strong>
+              <small>
+                {feedback ||
+                  (buying
+                    ? (selected.hint ??
+                      (canBuy
+                        ? '구매하면 바로 적용돼요.'
+                        : selected.price! - collection.coins + '코인이 더 필요해요.'))
+                    : selected.shelf === 'outfit'
+                      ? week.week + '주에만 입어요. 다음 주에는 새 옷이 열려요.'
+                      : selected.line
+                        ? '방에 놓고 톡 눌러 보세요.'
+                        : '방에 적용하면 계속 유지돼요.')}
+              </small>
+              {buying && !canBuy ? (
+                <button className="arc-btn" type="button" onClick={onGame}>
+                  게임으로 얻기
+                </button>
+              ) : (
+                <button className="arc-btn" type="button" onClick={() => apply(selected)}>
+                  {buying
+                    ? selected.price + '코인으로 구매'
+                    : isWorn
+                      ? '기본으로'
+                      : label(selected.shelf)}
+                </button>
+              )}
+              {isWorn && selected.line && (
+                <button type="button" className="try-play" onClick={() => onPlay(selected.id)}>
+                  같이 놀기
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="arc-mission">
+            {tab === 'photos'
+              ? '짝맞추기로 모은 추억 ' + photos.length + '/' + WEEKLY_PHOTO_ALBUM.length
+              : '바닷속에서 만난 친구 ' + collection.fish.length + '/' + FISH.length}
+          </div>
+        )}
+        <div className="modal-scroll shop-scroll" ref={list}>
+          {tab === 'photos' ? (
+            <div className="photo-shelf">
+              {WEEKLY_PHOTO_ALBUM.map((photo, index) => (
+                <div key={photo.id}>
+                  {photos.includes(photo) ? (
+                    <>
+                      <img src={photo.src} alt={photo.title} />
+                      <strong>{photo.title}</strong>
+                    </>
+                  ) : (
+                    <span>
+                      사진 {index + 1}
+                      <br />
+                      아직 못 찾았어요
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : tab === 'fish' ? (
+            <div className="item-shelf">
+              {FISH.map((fish, i) => (
+                <div
+                  className={'shop-tile' + (collection.fish.includes(fish) ? '' : ' locked-item')}
+                  key={fish}
+                >
+                  <CollectibleIcon fish={i} />
+                  {collection.fish.includes(fish) ? fish : Math.floor(i / 2) + 1 + '구역'}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              {tab === 'outfit' && past.length > 0 && (
+                <div className="arc-choices outfit-tabs">
+                  {['특별 의상', '지난 옷'].map((title, index) => (
+                    <button
+                      key={title}
+                      type="button"
+                      aria-pressed={weekly === (index === 1)}
+                      onClick={() => {
+                        setShowPast(index === 1);
+                        setChoice(undefined);
+                        setFeedback('');
+                        if (list.current) list.current.scrollTop = 0;
+                      }}
+                    >
+                      {title}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="shop-count">
+                {weekly
+                  ? '지난 옷 · ' + past.length + '벌'
+                  : tabs[tab] + ' · ' + items.filter(owned).length + '/' + items.length + '개 보유'}
+                {tab === 'outfit' && <span>기본 · {ROOMS[week.week].outfit.name}</span>}
+              </div>
+              <div className="item-shelf">
+                {items.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-item={item.id}
+                    aria-pressed={item.id === selected.id}
+                    className="shop-tile"
+                    onClick={() => {
+                      setChoice(item.id);
+                      setFeedback('');
+                      scannerSound.play('click');
+                    }}
+                  >
+                    <CollectibleIcon item={item} />
+                    <span>{item.name}</span>
+                    <small>
+                      {active(item)
+                        ? '✓ 사용 중'
+                        : item.fromWeek
+                          ? item.fromWeek + '주'
+                          : owned(item)
+                            ? '보유 중'
+                            : item.price
+                              ? item.price + '코인'
+                              : '게임 선물'}
+                    </small>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+        <div className="arc-choices shop-footer">
+          <button type="button" onClick={onGame}>
+            오락실
+          </button>
+          <button type="button" onClick={onClose}>
+            내 방 보기
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}

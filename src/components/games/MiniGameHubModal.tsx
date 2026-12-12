@@ -1,232 +1,291 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Gamepad2, X } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, Pause, X, Shirt, Coins } from 'lucide-react';
 import type { StageId } from '../../types';
 import { scannerSound } from '../../utils/sound';
+import type { Collection, Reward } from '../../data/collection';
+import type { Outfit } from '../../data/playroom';
+import { CollectibleIcon } from '../CollectibleIcon';
 import { SnackCatchGame } from './SnackCatchGame';
 import { BubblePopGame } from './BubblePopGame';
 import { MemoryMatchGame } from './MemoryMatchGame';
 import { HouseTowerGame } from './HouseTowerGame';
 import { HeartbeatRhythmGame } from './HeartbeatRhythmGame';
 import { PenguinJumpGame } from './PenguinJumpGame';
+import { FruitMergeGame } from './FruitMergeGame';
+import { OceanGame } from './OceanGame';
+import { CafeGame } from './CafeGame';
+import { ClawGame } from './ClawGame';
+import { ArcadeContext, GameClock } from './arcade';
+import { GameTileArt } from './GameTileArt';
 import type { MiniGameBestScores, MiniGameId, MiniGameResult } from './types';
+import { memoryRecordKey } from './types';
 
-interface MiniGameHubModalProps {
-  open: boolean;
+interface HubProps {
   stage: StageId;
+  week: number;
+  outfit: Outfit;
+  collection: Collection;
   bestScores: MiniGameBestScores;
-  onCompleteGame: (result: MiniGameResult) => void;
+  onCompleteGame: (result: MiniGameResult) => Reward;
   onClose: () => void;
+  onShop: () => void;
 }
+const games: Record<MiniGameId, [title: string, control: string, unit: string]> = {
+  fruit: ['과일 합치기', '밀고 놓기', '점'],
+  claw: ['인형뽑기', '집게 조절', '점'],
+  ocean: ['바닷속 탐험', '꾹 누르기', '점'],
+  cafe: ['작은 식당', '썰고 섞기', '점'],
+  runner: ['빙판 대모험', '두 번 점프', 'm'],
+  catch: ['영양 간식 받기', '좌우로 밀기', '점'],
+  bubbles: ['오르골 방울 잇기', '이어 그리기', '점'],
+  memory: ['추억 짝맞추기', '카드 선택', '번'],
+  tower: ['집 높이 쌓기', '타이밍 탭', '층'],
+  rhythm: ['두근두근 리듬', '박자 맞추기', '점'],
+};
+type End = { result: MiniGameResult; reward: Reward };
 
-const GAME_CATALOG: {
-  id: MiniGameId;
-  emoji: string;
-  title: string;
-  desc: string;
-  tag: string;
-  bestPrefix: string;
-  bestUnit: string;
-}[] = [
-  {
-    id: 'runner',
-    emoji: '🐧',
-    title: '복쮸의 빙판 대모험',
-    desc: '2단 점프로 장애물 피하며 앞으로 쭉쭉 달리기!',
-    tag: '🏃 NEW 러너',
-    bestPrefix: '최고',
-    bestUnit: 'm',
-  },
-  {
-    id: 'catch',
-    emoji: '🍓',
-    title: '영양 간식 받기',
-    desc: '복쮸를 좌우로 움직여 간식·물·엽산 받아먹기!',
-    tag: '🍼 영양 대폭 충전',
-    bestPrefix: '최고',
-    bestUnit: '점',
-  },
-  {
-    id: 'bubbles',
-    emoji: '🫧',
-    title: '비눗방울 톡톡',
-    desc: '둥실둥실 방울을 톡톡 터뜨려 오르골 연주하기',
-    tag: '🎵 힐링 팝',
-    bestPrefix: '최고',
-    bestUnit: '점',
-  },
-  {
-    id: 'memory',
-    emoji: '🃏',
-    title: '복쮸네 짝맞추기',
-    desc: '우리 추억 사진 & 도트 아이템 6쌍 카드 찾기',
-    tag: '🧠 두뇌 태교',
-    bestPrefix: '최소',
-    bestUnit: '번',
-  },
-  {
-    id: 'tower',
-    emoji: '🧱',
-    title: '복쮸 집 높이 쌓기',
-    desc: '크레인 벽돌을 타이밍 맞춰 차곡차곡 쌓기!',
-    tag: '🏗️ 타워 건축',
-    bestPrefix: '최고',
-    bestUnit: '층',
-  },
-  {
-    id: 'rhythm',
-    emoji: '💓',
-    title: '두근두근 리듬 태교',
-    desc: '3레인 고속 오르골 박자 + 동시타 도전 모드!',
-    tag: '🔥 3레인 리듬',
-    bestPrefix: '최고',
-    bestUnit: '점',
-  },
-];
-
-export const MiniGameHubModal: React.FC<MiniGameHubModalProps> = ({
-  open,
+export function MiniGameHubModal({
   stage,
-  bestScores,
+  week,
+  outfit,
+  collection,
+  bestScores: best,
   onCompleteGame,
   onClose,
-}) => {
-  const [activeGame, setActiveGame] = useState<MiniGameId | null>(null);
+  onShop,
+}: HubProps) {
+  const [active, setActive] = useState<MiniGameId | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [end, setEnd] = useState<End | null>(null);
+  const [clock] = useState(() => new GameClock());
+  const completed = useRef(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const savedScroll = useRef(0);
+  const finishRef = useRef(onCompleteGame);
+  useLayoutEffect(() => {
+    finishRef.current = onCompleteGame;
+  });
 
-  if (!open) return null;
+  const complete = useCallback((result: MiniGameResult) => {
+    if (completed.current) return;
+    completed.current = true;
+    const reward = finishRef.current(result);
+    setEnd({ result, reward });
+    setPlaying(false);
+  }, []);
+  const pause = useCallback(() => {
+    if (!playing || completed.current) return;
+    clock.stop();
+    setPaused(true);
+  }, [clock, playing]);
 
-  const currentMeta = GAME_CATALOG.find((g) => g.id === activeGame) ?? null;
+  useEffect(() => {
+    const check = () => {
+      if (document.hidden) pause();
+    };
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pagehide', pause);
+    window.addEventListener('blur', pause);
+    return () => {
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('pagehide', pause);
+      window.removeEventListener('blur', pause);
+    };
+  }, [pause]);
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = active ? 0 : savedScroll.current;
+  }, [active, end, playing]);
 
-  const handleClose = () => {
-    setActiveGame(null);
-    onClose();
+  const open = (id: MiniGameId | null) => {
+    if (!active) savedScroll.current = scroller.current?.scrollTop ?? 0;
+    completed.current = false;
+    setPaused(false);
+    setEnd(null);
+    clock.resume();
+    setPlaying(false);
+    setActive(id);
+    scannerSound.play('click');
   };
-
+  function renderGame(id: MiniGameId) {
+    const props = { onComplete: complete, bestScore: best[id] };
+    switch (id) {
+      case 'runner':
+        return <PenguinJumpGame stage={stage} bestDistance={best.runner} onComplete={complete} />;
+      case 'catch':
+        return <SnackCatchGame stage={stage} {...props} />;
+      case 'bubbles':
+        return <BubblePopGame {...props} />;
+      case 'memory':
+        return <MemoryMatchGame bestScores={best} onComplete={complete} />;
+      case 'tower':
+        return <HouseTowerGame bestFloors={best.tower} onComplete={complete} />;
+      case 'rhythm':
+        return <HeartbeatRhythmGame stage={stage} {...props} />;
+      case 'fruit':
+        return <FruitMergeGame {...props} />;
+      case 'ocean':
+        return <OceanGame {...props} />;
+      case 'claw':
+        return <ClawGame {...props} />;
+      case 'cafe':
+        return <CafeGame {...props} />;
+    }
+  }
+  const leave = () => (playing ? pause() : onClose());
   return (
     <div
-      className="modal-backdrop"
-      onClick={handleClose}
+      className="modal-backdrop arcade-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="복쮸 미니 오락실"
+      aria-label="복쮸 오락실"
+      onClick={() => {
+        if (!active) onClose();
+        else pause();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') leave();
+      }}
     >
-      <div
-        className="modal-sheet minigame-modal"
+      <section
+        className={'modal-sheet arcade' + (active ? ' game-open' : '')}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="modal-header">
-          <div className="minigame-header-left">
-            {activeGame && (
-              <button
-                type="button"
-                className="icon-close-btn"
-                onClick={() => {
-                  scannerSound.play('click');
-                  setActiveGame(null);
-                }}
-                aria-label="게임 목록으로"
-              >
-                <ArrowLeft size={16} />
-              </button>
-            )}
-            <div>
-              <h3>
-                {currentMeta
-                  ? `${currentMeta.emoji} ${currentMeta.title}`
-                  : '🎮 복쮸 미니 오락실'}
-              </h3>
-              <p className="modal-sub">
-                {currentMeta
-                  ? currentMeta.desc
-                  : '한 손으로 편하게 즐겨요! 끝날 때마다 ❤️ 하트 & 🍼 영양이 차올라요'}
-              </p>
-            </div>
-          </div>
-
+        <header className="modal-header">
+          {active && (
+            <button
+              type="button"
+              className="icon-close-btn"
+              aria-label="게임 목록으로"
+              onClick={() => (playing ? pause() : open(null))}
+            >
+              <ArrowLeft size={19} />
+            </button>
+          )}
+          <h3>{active ? games[active][0] : '복쮸 오락실'}</h3>
+          {!playing && (
+            <span className="arc-cash">
+              <Coins size={15} /> {collection.coins}
+            </span>
+          )}
           <button
             type="button"
             className="icon-close-btn"
-            onClick={handleClose}
-            aria-label="닫기"
+            onClick={leave}
+            aria-label={playing ? '일시정지' : '닫기'}
           >
-            <X size={18} />
+            {playing ? <Pause size={18} /> : <X size={18} />}
           </button>
-        </div>
-
-        <div className="modal-scroll minigame-body">
-          {activeGame === null ? (
-            <div className="minigame-list">
-              {GAME_CATALOG.map((game) => {
-                const best = bestScores[game.id];
-                return (
-                  <button
-                    key={game.id}
-                    type="button"
-                    className="minigame-card-btn"
-                    onClick={() => {
-                      scannerSound.play('click');
-                      setActiveGame(game.id);
-                    }}
-                  >
-                    <span className="minigame-card-emoji" aria-hidden="true">
-                      {game.emoji}
-                    </span>
-                    <div className="minigame-card-info">
-                      <div className="minigame-card-top">
-                        <strong>{game.title}</strong>
-                        <span className="minigame-card-tag">{game.tag}</span>
-                      </div>
-                      <p>{game.desc}</p>
-                      <span className="minigame-card-best">
-                        {best !== undefined
-                          ? `🏆 내 기록: ${game.bestPrefix} ${best}${game.bestUnit}`
-                          : '✨ 아직 첫 도전 전!'}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-
-              <div className="minigame-hub-tip">
-                <Gamepad2 size={14} />
-                <span>모든 미니게임은 게임오버 스트레스 없이 편안하게 즐길 수 있어요!</span>
+        </header>
+        <div className="modal-scroll arcade-scroll" ref={scroller}>
+          {!active ? (
+            <>
+              <div className="arc-lobby-top">
+                <span>첫 기록을 세우면 새 옷이 생겨요.</span>
+                <button type="button" onClick={onShop}>
+                  <Shirt size={15} /> 꾸미기
+                </button>
               </div>
+              <div className="game-shelf">
+                {(Object.keys(games) as MiniGameId[]).map((id) => {
+                  const [title, control, unit] = games[id];
+                  const pairs =
+                    id === 'memory'
+                      ? [8, 6, 4].find((n) => best[memoryRecordKey(n)] !== undefined)
+                      : undefined;
+                  const score = pairs ? best[memoryRecordKey(pairs)] : best[id];
+                  return (
+                    <button
+                      type="button"
+                      key={id}
+                      className="game-tile"
+                      data-game={id}
+                      onClick={() => open(id)}
+                    >
+                      <GameTileArt id={id} />
+                      <strong>{title}</strong>
+                      <small>
+                        {score === undefined
+                          ? control
+                          : (pairs ? pairs + '쌍 최소 ' : '최고 ') + score + unit}
+                      </small>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : end ? (
+            <div className="arc-result">
+              <strong className="arc-ribbon">{end.reward.record ? '★ 새 기록!' : '한 판 완료'}</strong>
+              <h4>{end.result.summaryText}</h4>
+              {end.result.detail && <p>{end.result.detail}</p>}
+              <div className="arc-prizes">
+                <span>코인 +{end.reward.coins}</span>
+                <span>❤️ +{end.result.heartsEarned}</span>
+                <span>🍼 +{end.result.nutritionEarned}%</span>
+              </div>
+              {end.reward.duplicates > 0 && (
+                <small>중복 인형 보너스 {end.reward.duplicates * 4}코인 포함</small>
+              )}
+              {end.reward.unlocked.map((item) => (
+                <div key={item.id} className="arc-unlock">
+                  <CollectibleIcon item={item} />
+                  <span>새 선물 · {item.name}</span>
+                </div>
+              ))}
+              {end.reward.discoveries.length > 0 && (
+                <p>새 물고기 · {end.reward.discoveries.join(', ')}</p>
+              )}
+              <p>“{end.result.bokjjyuReaction}”</p>
+              <div className="arc-choices">
+                <button type="button" onClick={() => open(active)}>
+                  한 번 더
+                </button>
+                <button type="button" onClick={onShop}>
+                  방 꾸미기
+                </button>
+              </div>
+              <button type="button" className="primary-btn" onClick={onClose}>
+                복쮸 보러 가기
+              </button>
             </div>
-          ) : activeGame === 'runner' ? (
-            <PenguinJumpGame
-              stage={stage}
-              bestDistance={bestScores.runner}
-              onComplete={onCompleteGame}
-            />
-          ) : activeGame === 'catch' ? (
-            <SnackCatchGame
-              stage={stage}
-              bestScore={bestScores.catch}
-              onComplete={onCompleteGame}
-            />
-          ) : activeGame === 'bubbles' ? (
-            <BubblePopGame
-              bestScore={bestScores.bubbles}
-              onComplete={onCompleteGame}
-            />
-          ) : activeGame === 'memory' ? (
-            <MemoryMatchGame
-              bestMoves={bestScores.memory}
-              onComplete={onCompleteGame}
-            />
-          ) : activeGame === 'tower' ? (
-            <HouseTowerGame
-              bestFloors={bestScores.tower}
-              onComplete={onCompleteGame}
-            />
           ) : (
-            <HeartbeatRhythmGame
-              stage={stage}
-              bestScore={bestScores.rhythm}
-              onComplete={onCompleteGame}
-            />
+            <ArcadeContext.Provider value={{ clock, paused, setPlaying, collection, outfit, week }}>
+              <div className={'arc-board game-' + active + (playing ? ' is-playing' : '')} inert={paused}>
+                {renderGame(active)}
+              </div>
+            </ArcadeContext.Provider>
           )}
         </div>
-      </div>
+        {paused && (
+          <div className="pause-screen">
+            <div className="arc-intro" role="alertdialog" aria-label="게임 일시정지">
+              <Pause size={32} />
+              <h4>잠깐 쉬는 중</h4>
+              <p>게임과 시간 모두 멈췄어요. 지금 나가면 이번 판의 기록은 남지 않아요.</p>
+              <button
+                type="button"
+                autoFocus
+                className="primary-btn"
+                onClick={() => {
+                  clock.resume();
+                  setPaused(false);
+                }}
+              >
+                계속하기
+              </button>
+              <div className="arc-choices">
+                <button type="button" onClick={() => open(null)}>
+                  게임 목록
+                </button>
+                <button type="button" onClick={onClose}>
+                  방으로
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
-};
+}

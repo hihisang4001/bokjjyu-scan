@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Lock, CheckCircle2, X, Unlock, Sparkles } from 'lucide-react';
 import { WEEKS_DATA } from '../data/weeks';
+import { ROOMS } from '../data/playroom';
 import type { PregnancyStatus } from '../types';
 
 interface WeekDrawerModalProps {
@@ -133,7 +134,7 @@ export const WeekDrawerModal: React.FC<WeekDrawerModalProps> = ({
                                 {w.newItemEmoji} {w.newItemName}
                               </span>
                               <span className="week-proj">
-                                {w.sizeFruit} · {w.projectTitle}
+                                {ROOMS[w.week].title} · {w.sizeFruit}
                               </span>
                             </>
                           ) : (

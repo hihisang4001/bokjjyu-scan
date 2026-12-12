@@ -1,3 +1,4 @@
+import { drawScenery, drawGround } from './scenery';
 import type { StageId } from '../types';
 import {
   BASE_PALETTE,
@@ -151,7 +152,9 @@ export function drawPixelRoom(
   week: number,
   stage: StageId,
   t: number,
-  isNightMode: boolean
+  isNightMode: boolean,
+  active = false,
+  paperId?: string
 ): void {
   const floorY = ROOM_FLOOR_Y; // 106
   const W = 34; // 벽·바닥 경계 가구 세로 오프셋 (72 -> 106)
@@ -160,7 +163,7 @@ export function drawPixelRoom(
   switch (stage) {
     case 1: {
       // ===== 1단계 (4~7주): 기초 토목공사장 =====
-      drawBrickWall(ctx, floorY, '#F5DEC4', '#EBC9A6', '#D9B18A');
+      drawScenery(ctx, week, t, active, paperId);
 
       // 천장 보 & 좌우 비계 기둥
       ctx.fillStyle = '#7A4E31';
@@ -175,6 +178,7 @@ export function drawPixelRoom(
       ctx.fillRect(PIXEL_W - 4, 6, 2, floorY - 6);
 
       drawWoodFloor(ctx, floorY, '#D7A876', '#BD8A59', '#7A4E31');
+      drawGround(ctx, week, t);
 
       // [4주~] 🚩 부지 계약 빨간 깃발
       ctx.fillStyle = '#361F17';
@@ -259,11 +263,13 @@ export function drawPixelRoom(
     case 2: {
       // ===== 2단계 (8~12주): 아늑한 벽돌방 =====
       drawBrickWall(ctx, floorY, '#FAEAD2', '#F4DFC2', '#E5CBB0');
+      drawScenery(ctx, week, t, active, paperId);
       drawCeilingTrim(ctx, '#D7A876', '#8C5938');
 
       // [8주~] 🪟 햇살 창문
       drawWindow(ctx, 20, 22 + W, isNightMode, t);
       drawWoodFloor(ctx, floorY, '#E0B584', '#C79868', '#7A4E31');
+      drawGround(ctx, week, t);
 
       // [9주~] 🧶 폭신한 타원 도트 러그
       if (week >= 9) {
@@ -323,23 +329,11 @@ export function drawPixelRoom(
     case 3: {
       // ===== 3단계 (13~19주): 평수 확장 & 인테리어방 =====
       // [13주~] 🎨 별무늬 벽지 & 민트 페인트통
-      ctx.fillStyle = '#FFF5E1';
-      ctx.fillRect(0, 0, PIXEL_W, floorY);
-      ctx.fillStyle = '#F2DCB3';
-      for (let y = 10; y < 84; y += 14) {
-        for (let x = 10; x < PIXEL_W; x += 20) {
-          ctx.fillRect(x, y, 2, 2);
-          ctx.fillRect(x + 10, y + 7, 1, 1);
-        }
-      }
+      drawScenery(ctx, week, t, active, paperId);
       drawCeilingTrim(ctx, '#E5C69C', '#A67C52');
-      ctx.fillStyle = '#E8D3B5';
-      ctx.fillRect(0, 52 + W, PIXEL_W, 20);
-      ctx.fillStyle = '#C9AE8B';
-      ctx.fillRect(0, 51 + W, PIXEL_W, 2);
-
       drawWindow(ctx, 20, 18 + W, isNightMode, t);
       drawWoodFloor(ctx, floorY, '#DFB88C', '#C99F72', '#7A4E31');
+      drawGround(ctx, week, t);
 
       ctx.fillStyle = '#5C4033';
       ctx.fillRect(16, 61 + W, 13, 12);
@@ -438,6 +432,7 @@ export function drawPixelRoom(
       ctx.fillStyle = '#C8EFE4';
       for (let y = 0; y < poolWallBottom; y += 10) ctx.fillRect(0, y, PIXEL_W, 1);
       for (let x = 0; x < PIXEL_W; x += 12) ctx.fillRect(x, 0, 1, poolWallBottom);
+      drawScenery(ctx, week, t, active, paperId);
       drawCeilingTrim(ctx, '#A5E3D4', '#52A89C');
 
       // [26주~] 창밖 무지개 햇살!
@@ -466,12 +461,13 @@ export function drawPixelRoom(
         ctx.fillRect(x - waveShift + 2, waterTop + 36, 7, 1);
       }
 
+      drawGround(ctx, week, t);
       // [20주~] 🦆 노란 오리 1호
       const duckY = waterTop + 2 + Math.round(Math.sin(t * 2.6) * 1.5);
       drawSprite(ctx, PROP_DUCK, 16, duckY, BASE_PALETTE);
 
       // [21주~] 🏖️ 물 위 알록달록 비치볼!
-      if (week >= 21) {
+      if (week >= 21 && !(week === 21 && active)) {
         const ballY = waterTop + 7 + Math.round(Math.sin(t * 3 + 1) * 1.5);
         ctx.fillStyle = '#361F17';
         ctx.fillRect(130, ballY, 10, 10);
@@ -537,23 +533,26 @@ export function drawPixelRoom(
       // [27주~] 🏅 중기 졸업 가랜드 & 금별 메달!
       if (week >= 27) {
         drawGarland(ctx, 40, ['#F5C23B', '#FF8E9B', '#7AC7E8', '#6ED4B5']);
-        drawSprite(ctx, PROP_STAR, 52, 24 + W, BASE_PALETTE);
+        ctx.fillStyle = '#e85b78';
+        ctx.fillRect(99, 47, 4, 12);
+        ctx.fillRect(106, 47, 4, 12);
+        ctx.fillStyle = '#593741';
+        ctx.fillRect(97, 56, 15, 14);
+        ctx.fillStyle = '#f3b130';
+        ctx.fillRect(98, 57, 13, 12);
+        drawSprite(ctx, PROP_STAR, 100, 59, BASE_PALETTE);
       }
       break;
     }
 
     case 5: {
       // ===== 5단계 (28~35주): 트레이닝 & 짐 싸기방 =====
-      ctx.fillStyle = '#FFF4DC';
-      ctx.fillRect(0, 0, PIXEL_W, floorY);
-      ctx.fillStyle = '#F2DFBA';
-      for (let x = 0; x < PIXEL_W; x += 16) {
-        ctx.fillRect(x, 0, 8, floorY);
-      }
+      drawScenery(ctx, week, t, active, paperId);
       drawCeilingTrim(ctx, '#E0B584', '#8C5938');
 
       drawWindow(ctx, 18, 22 + W, isNightMode, t);
       drawWoodFloor(ctx, floorY, '#DDA874', '#C48F5C', '#7A4E31');
+      drawGround(ctx, week, t);
       drawSprite(ctx, PROP_PLANT, 10, 64 + W, BASE_PALETTE);
 
       // [28주~] 🌙 천장에서 길게 내려오는 초승달·별 꿈 모빌!
@@ -657,12 +656,8 @@ export function drawPixelRoom(
 
     case 6: {
       // ===== 6단계 (36~40주): 출발 준비 완료 풀옵션방! =====
-      ctx.fillStyle = '#FFF6E6';
-      ctx.fillRect(0, 0, PIXEL_W, floorY);
+      drawScenery(ctx, week, t, active, paperId);
       drawCeilingTrim(ctx, '#E5B883', '#8C5938');
-      ctx.fillStyle = '#FCE8CD';
-      ctx.fillRect(0, 48 + W, PIXEL_W, 24);
-
       drawWindow(ctx, 16, 20 + W, isNightMode, t);
 
       // [36주~] 🧳 출발 현관문 & 노란 캐리어
@@ -677,6 +672,7 @@ export function drawPixelRoom(
       ctx.fillRect(129, 49 + W, 3, 3);
 
       drawWoodFloor(ctx, floorY, '#E2B686', '#C99B6B', '#7A4E31');
+      drawGround(ctx, week, t);
       drawSprite(ctx, PROP_SUITCASE, 108, 65 + W, BASE_PALETTE);
       drawSprite(ctx, PROP_PLANT, 10, 64 + W, BASE_PALETTE);
 

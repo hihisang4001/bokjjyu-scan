@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Volume2,
   VolumeX,
@@ -17,14 +17,14 @@ import { SettingsModal } from './components/SettingsModal';
 import { SafetyModal } from './components/SafetyModal';
 import { AllSymptomsModal } from './components/AllSymptomsModal';
 import { TalkModal } from './components/TalkModal';
-import { WeeklyGiftModal } from './components/WeeklyGiftModal';
 import { FamilyPhotoModal } from './components/FamilyPhotoModal';
-import { MiniGameHubModal } from './components/games/MiniGameHubModal';
 import type { MiniGameBestScores, MiniGameResult } from './components/games/types';
 import {
   DEFAULT_EDD_ISO,
   calculatePregnancyStatus,
 } from './utils/pregnancy';
+import { ROOMS } from './data/playroom';
+import { COLLECTION_KEY, findItem, readCollection, settleGame, type Collection } from './data/collection';
 import { getWeekData } from './data/weeks';
 import {
   SYMPTOMS_DATA,
@@ -43,6 +43,10 @@ import { scannerSound } from './utils/sound';
 import { getWeeklyPhoto } from './data/weeklyPhotos';
 import { requestBokjjyuAiReply, type ChatTurn } from './utils/aiChat';
 import type { ActiveInteraction, SnackId } from './types';
+
+const WeeklyGiftModal = lazy(() => import('./components/WeeklyGiftModal').then(module => ({ default: module.WeeklyGiftModal })));
+const CollectionModal = lazy(() => import('./components/CollectionModal').then(module => ({ default: module.CollectionModal })));
+const MiniGameHubModal = lazy(() => import('./components/games/MiniGameHubModal').then(module => ({ default: module.MiniGameHubModal })));
 
 const LS_EDD_KEY = 'bokjjyu_edd_iso_v1';
 const LS_SOUND_KEY = 'bokjjyu_sound_enabled_v1';
@@ -118,7 +122,36 @@ export const App: React.FC = () => {
   const nutritionGainTimerRef = useRef<number | null>(null);
   const nutritionPopTimerRef = useRef<number | null>(null);
 
-  const status = useMemo(() => calculatePregnancyStatus(eddIso), [eddIso]);
+  const [today, setToday] = useState(getTodayDateKey);
+  const status = useMemo(() => calculatePregnancyStatus(eddIso, new Date(today + 'T12:00:00')), [eddIso, today]);
+  const lastUnlocked = useRef(status.unlockedMaxWeek);
+
+  useEffect(() => {
+    let timer = 0;
+    const refresh = () => {
+      window.clearTimeout(timer);
+      const now = new Date();
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      setToday(getTodayDateKey());
+      timer = window.setTimeout(refresh, tomorrow.getTime() - now.getTime() + 150);
+    };
+    refresh();
+    window.addEventListener('pageshow', refresh);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pageshow', refresh);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(LS_NUTRITION_KEY) || 'null');
+      if (stored?.date !== today) setNutrition(0);
+    } catch { setNutrition(0); }
+  }, [today]);
 
   const [viewingWeek, setViewingWeek] = useState<number>(status.unlockedMaxWeek);
   const [activeSymptomId, setActiveSymptomId] = useState<string | null>(null);
@@ -162,15 +195,41 @@ export const App: React.FC = () => {
   const [talkOpen, setTalkOpen] = useState(false);
   const [giftModalWeek, setGiftModalWeek] = useState<number | null>(null);
   const [familyPhotoOpen, setFamilyPhotoOpen] = useState(false);
+  const [closetOpen, setClosetOpen] = useState(false);
+  const [pendingReaction, setPendingReaction] = useState<MiniGameResult | null>(null);
+  const [saveIssue, setSaveIssue] = useState(false);
   const [miniGameOpen, setMiniGameOpen] = useState(false);
   const [gameBestScores, setGameBestScores] = useState<MiniGameBestScores>(() => {
     try {
       const raw = localStorage.getItem(LS_GAME_BEST_KEY);
-      return raw ? (JSON.parse(raw) as MiniGameBestScores) : {};
+      const scores = raw && JSON.parse(raw);
+      return scores && typeof scores === 'object' ? Object.fromEntries(
+        Object.entries(scores).filter(([,value]) => typeof value === 'number' && Number.isFinite(value) && value > 0)
+      ) as MiniGameBestScores : {};
     } catch {
       return {};
     }
   });
+
+  const [collection, setCollection] = useState(() => {
+    try { return readCollection(localStorage.getItem(COLLECTION_KEY), gameBestScores); }
+    catch { return readCollection(null, gameBestScores); }
+  });
+  const inArcade = miniGameOpen || closetOpen;
+  const otherModalOpen = inArcade || talkOpen || weekDrawerOpen || familyPhotoOpen || settingsOpen || safetyOpen || allSymptomsOpen;
+  const overlayOpen = otherModalOpen || giftModalWeek !== null;
+  const stageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!overlayOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, [overlayOpen]);
+
+  useEffect(() => {
+    if (miniGameOpen && bgmEnabled) scannerSound.setBgmEnabled(false);
+    else if (bgmEnabled && !scannerSound.isBgmEnabled()) scannerSound.setBgmEnabled(true);
+  }, [miniGameOpen, bgmEnabled]);
 
   // 아빠용 숨은 미리보기 모드 (타이틀 5회 연속 탭)
   const [dadPreview, setDadPreview] = useState(false);
@@ -201,8 +260,10 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    const last = lastUnlocked.current;
+    lastUnlocked.current = status.unlockedMaxWeek;
     setViewingWeek((prev) => {
-      if (!dadPreview && prev > status.unlockedMaxWeek) {
+      if (prev === last || (!dadPreview && prev > status.unlockedMaxWeek)) {
         return status.unlockedMaxWeek;
       }
       return prev;
@@ -356,7 +417,7 @@ export const App: React.FC = () => {
       if (next) {
         showToast('🔧 아빠 미리보기 ON! 4~40주 전체 방 구경 가능');
       } else {
-        setViewingWeek(status.unlockedMaxWeek);
+        handleSelectWeek(status.unlockedMaxWeek);
         showToast('🔒 아빠 미리보기 OFF · 오늘 주수로 복귀');
       }
       return;
@@ -389,6 +450,28 @@ export const App: React.FC = () => {
     setSceneKey((k) => k + 1);
     scannerSound.play('scan');
   };
+
+  const handlePlay = (id: string | number) => {
+    const item = typeof id === 'string' ? findItem(id) : undefined;
+    const room = typeof id === 'number' ? ROOMS[id] : undefined;
+    if (!item && !room) return;
+    clearInteraction();
+    setActiveSymptomId(null);
+    setSnackTrayOpen(false);
+    scannerSound.play(room?.sound ?? 'pet');
+    addBondHeart();
+    startInteraction({
+      kind: 'play', playWith: id, startedAt: performance.now(),
+      speech: room?.line ?? item?.line ?? '같이 놀아요!', mood: 'happy',
+    }, room?.action ?? item!.name, 4400);
+  };
+
+  useEffect(() => {
+    if (interaction?.kind !== 'play' || !['piano', 16, 23].includes(interaction.playWith ?? '')) return;
+    const notes = [523, 659, 784, 1046, 880, 784, 659, 523];
+    const ids = notes.map((hz, i) => window.setTimeout(() => scannerSound.playNote(hz), i * 280));
+    return () => ids.forEach(id => window.clearTimeout(id));
+  }, [interaction]);
 
   const handleTapBokjjyu = () => {
     scannerSound.play('heartbeat');
@@ -580,25 +663,21 @@ export const App: React.FC = () => {
     );
   };
 
-  // 미니게임 완료 시 최고 기록 저장 + 교감 하트 & 오늘의 영양 보너스 지급!
+  const saveCollection = (next: Collection) => {
+    setCollection(next);
+    try {
+      localStorage.setItem(COLLECTION_KEY, JSON.stringify(next));
+      setSaveIssue(false);
+    } catch { setSaveIssue(true); }
+  };
+
   const handleCompleteMiniGame = (res: MiniGameResult) => {
     scannerSound.play('milestone');
-
-    // 최고 기록 갱신
-    setGameBestScores((prev) => {
-      const oldBest = prev[res.gameId];
-      const isBetter =
-        oldBest === undefined ||
-        (res.lowerIsBetter ? res.score < oldBest : res.score > oldBest);
-      if (!isBetter) return prev;
-      const next = { ...prev, [res.gameId]: res.score };
-      try {
-        localStorage.setItem(LS_GAME_BEST_KEY, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
+    const next = settleGame(collection, gameBestScores, res);
+    saveCollection(next.collection);
+    setGameBestScores(next.scores);
+    try { localStorage.setItem(LS_GAME_BEST_KEY, JSON.stringify(next.scores)); }
+    catch { setSaveIssue(true); }
 
     // 교감 하트 적립
     setBondHearts((prev) => {
@@ -627,18 +706,34 @@ export const App: React.FC = () => {
       });
     }
 
-    // 방에 돌아왔을 때 복쮸의 반가운 축하 반응 세팅
-    startInteraction(
-      {
-        kind: 'pet',
-        startedAt: performance.now(),
-        speech: res.bokjjyuReaction,
-        mood: 'happy',
-      },
-      '🎮 미니게임 완료!',
-      5200
-    );
-    showToast(`🎮 ${res.summaryText} · ❤️ +${res.heartsEarned} · 🍼 +${res.nutritionEarned}%`);
+    setPendingReaction(res);
+    return next.reward;
+  };
+
+  useEffect(() => {
+    if (overlayOpen || !pendingReaction) return;
+    setPendingReaction(null);
+    setActiveSymptomId(null);
+    stageRef.current?.scrollIntoView({ block: 'nearest' });
+    startInteraction({
+      kind: 'pet', startedAt: performance.now(),
+      speech: pendingReaction.bokjjyuReaction, mood: 'happy',
+    }, '미니게임 완료!', 5200);
+  }, [pendingReaction, overlayOpen]);
+
+  const openGames = () => {
+    clearInteraction();
+    setClosetOpen(false);
+    setSnackTrayOpen(false);
+    setMiniGameOpen(true);
+    scannerSound.play('click');
+  };
+  const openCloset = () => {
+    clearInteraction();
+    setMiniGameOpen(false);
+    setSnackTrayOpen(false);
+    setClosetOpen(true);
+    scannerSound.play('click');
   };
 
   return (
@@ -766,9 +861,14 @@ export const App: React.FC = () => {
         {toastMsg && <div className="game-toast">{toastMsg}</div>}
 
         {/* 16비트 픽셀 하우스 스테이지 + RPG 대화창 */}
+        {saveIssue && <p role="alert" className="locked-toast">이 기기에 저장하지 못했어요. 창을 닫기 전에 저장 공간을 확인해 주세요.</p>}
+        <div ref={stageRef}>
         <PixelHouseStage
           weekData={weekData}
           displayBadge={displayBadge}
+          collection={collection}
+          onPlay={handlePlay}
+          covered={overlayOpen}
           scene={activeSymptom?.scene ?? 'idle'}
           annotation={
             interactionTag ?? activeSymptom?.annotation ?? weekData.idleAnnotation
@@ -784,6 +884,12 @@ export const App: React.FC = () => {
             setFamilyPhotoOpen(true);
           }}
         />
+
+        </div>
+        <div className="room-tools">
+          <button type="button" onClick={openGames}>🎮 오락실 <small>10종</small></button>
+          <button type="button" onClick={openCloset}>👕 꾸미기 <small>{collection.coins}코인</small></button>
+        </div>
 
         {/* 엄마 ↔ 복쮸 교감 도크 ('복쮸랑 놀기') */}
         <section className="bond-dock-section" aria-label="복쮸와 교감하기">
@@ -912,22 +1018,6 @@ export const App: React.FC = () => {
             </div>
           )}
 
-          {/* 복쮸랑 미니게임 오락실 진입 버튼 */}
-          <button
-            type="button"
-            className="minigame-launch-btn"
-            onClick={() => {
-              scannerSound.play('click');
-              setSnackTrayOpen(false);
-              setMiniGameOpen(true);
-            }}
-          >
-            <span className="minigame-launch-left">
-              <span>🎮</span>
-              <strong>복쮸랑 미니게임 하기</strong>
-            </span>
-            <span className="minigame-launch-badge">6종 · ❤️ & 🍼 보너스</span>
-          </button>
         </section>
 
         {/* 하단 도트 게임 액션 패드 ('오늘의 신호') */}
@@ -996,10 +1086,12 @@ export const App: React.FC = () => {
       </main>
 
       {/* 모달 */}
-      <WeeklyGiftModal
-        weekData={giftModalWeek !== null ? getWeekData(giftModalWeek) : null}
-        onClose={() => setGiftModalWeek(null)}
-      />
+      {giftModalWeek !== null && !otherModalOpen && <Suspense fallback={null}>
+        <WeeklyGiftModal
+          weekData={getWeekData(giftModalWeek)}
+          onClose={() => { setGiftModalWeek(null); setUnlockBannerWeek(null); }}
+        />
+      </Suspense>}
 
       <TalkModal
         open={talkOpen}
@@ -1016,7 +1108,7 @@ export const App: React.FC = () => {
         onReturnToday={() => handleSelectWeek(status.unlockedMaxWeek)}
         onToggleDadPreview={() => {
           setDadPreview(false);
-          setViewingWeek(status.unlockedMaxWeek);
+          handleSelectWeek(status.unlockedMaxWeek);
           showToast('🔒 아빠 미리보기 OFF · 오늘 주수로 복귀');
         }}
         onClose={() => setWeekDrawerOpen(false)}
@@ -1061,13 +1153,25 @@ export const App: React.FC = () => {
         onClose={() => setFamilyPhotoOpen(false)}
       />
 
-      <MiniGameHubModal
-        open={miniGameOpen}
-        stage={weekData.stage}
-        bestScores={gameBestScores}
-        onCompleteGame={handleCompleteMiniGame}
-        onClose={() => setMiniGameOpen(false)}
-      />
+      {miniGameOpen && <Suspense fallback={<div className="modal-backdrop" role="status"><button className="primary-btn" onClick={() => setMiniGameOpen(false)}>오락실 준비 중 · 닫기</button></div>}>
+        <MiniGameHubModal
+          stage={weekData.stage}
+          week={status.unlockedMaxWeek}
+          outfit={findItem(collection.wear[weekData.week])?.outfit ?? ROOMS[weekData.week].outfit}
+          collection={collection}
+          bestScores={gameBestScores}
+          onCompleteGame={handleCompleteMiniGame}
+          onClose={() => setMiniGameOpen(false)}
+          onShop={openCloset}
+        />
+      </Suspense>}
+      {closetOpen && <Suspense fallback={<div className="modal-backdrop" role="status"><button className="primary-btn" onClick={() => setClosetOpen(false)}>옷장 준비 중 · 닫기</button></div>}><CollectionModal collection={collection} week={weekData} unlockedWeek={status.unlockedMaxWeek} onChange={saveCollection}
+        onClose={() => setClosetOpen(false)} onGame={openGames}
+        onPlay={id => {
+          setPendingReaction(null);
+          setClosetOpen(false);
+          handlePlay(id);
+        }} /></Suspense>}
     </div>
   );
 };

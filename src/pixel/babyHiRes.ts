@@ -1,3 +1,5 @@
+import type { Outfit } from '../data/playroom';
+import { drawCostumeHat, drawShirt } from './costume';
 import type { DoodleScene, StageId } from '../types';
 
 export type BabyMood = 'normal' | 'happy' | 'working' | 'sleepy' | 'calm' | 'pout';
@@ -378,11 +380,17 @@ export function drawHiResBaby(
   pose: BabyPose,
   mood: BabyMood,
   blink: boolean,
-  flipX = false
+  flipX = false,
+  outfit?: Outfit
 ): void {
   const rx = Math.round(x);
-  const hat = getHatKind(stage, scene);
-  const ov = getOverallPalette(stage);
+  const hat = outfit?.hat ?? getHatKind(stage, scene);
+  const drawHat = (y: number, extra: number) => {
+    if (hat === 'helmet' || hat === 'beret' || hat === 'headband' || hat === 'goggles' || hat === 'party') {
+      drawDetailedHat(ctx, 0, y, hat, extra);
+    } else if (outfit) drawCostumeHat(ctx, outfit, y, extra);
+  };
+  const ov = outfit ? { main: outfit.fabric, sh: outfit.fabric, hi: outfit.trim } : getOverallPalette(stage);
   const g = getIntegerGrowthMetrics(stage);
   const totalH = 35 + g.torsoExtraH + g.legExtraH;
   const ry = Math.round(footY - totalH);
@@ -405,9 +413,9 @@ export function drawHiResBaby(
     drawDetailedFace(ctx, -2, 10 + sy, 'sleepy', true, true, 0);
 
     r(ctx, 13, 18 + sy, 19, 14, C.out);
-    r(ctx, 14, 19 + sy, 17, 12, C.mint);
-    r(ctx, 14, 19 + sy, 17, 3, C.mintHi);
-    r(ctx, 14, 28 + sy, 17, 3, C.mintSh);
+    r(ctx, 14, 19 + sy, 17, 12, outfit?.fabric ?? C.mint);
+    r(ctx, 14, 19 + sy, 17, 3, outfit?.trim ?? C.mintHi);
+    r(ctx, 14, 28 + sy, 17, 3, outfit ? '#482c3138' : C.mintSh);
     r(ctx, 18, 23 + sy, 2, 2, C.yelHi);
     r(ctx, 25, 25 + sy, 2, 2, C.yelHi);
     r(ctx, 23, 21 + sy, 1, 1, C.white);
@@ -427,7 +435,8 @@ export function drawHiResBaby(
       r(ctx, 6 - swimChubby, 6 + sy, 2, 4, C.hair);
       r(ctx, 24 + swimChubby, 6 + sy, 2, 4, C.hair);
     }
-    drawDetailedHat(ctx, 0, 1 + sy, 'goggles', swimChubby);
+    if (outfit) drawHat(1 + sy, swimChubby);
+    else drawDetailedHat(ctx, 0, 1 + sy, 'goggles', swimChubby);
 
     r(ctx, 9, 19 + sy, 14, 6, C.out);
     r(ctx, 10, 20 + sy, 12, 5, C.shirt);
@@ -448,11 +457,11 @@ export function drawHiResBaby(
     }
 
     r(ctx, 3, 23 + sy, 26, 8, C.out);
-    r(ctx, 4, 24 + sy, 24, 6, C.yel);
-    r(ctx, 6, 24 + sy, 5, 6, C.white);
-    r(ctx, 21, 24 + sy, 5, 6, C.white);
-    r(ctx, 4, 28 + sy, 24, 2, C.yelSh);
-    r(ctx, 8, 25 + sy, 16, 1, C.yelHi);
+    r(ctx, 4, 24 + sy, 24, 6, outfit?.fabric ?? C.yel);
+    r(ctx, 6, 24 + sy, 5, 6, outfit?.trim ?? C.white);
+    r(ctx, 21, 24 + sy, 5, 6, outfit?.trim ?? C.white);
+    r(ctx, 4, 28 + sy, 24, 2, '#381e3233');
+    r(ctx, 8, 25 + sy, 16, 1, '#ffffff70');
     ctx.restore();
     return;
   }
@@ -541,6 +550,13 @@ export function drawHiResBaby(
     r(ctx, 15, torsoY + 6, 2, 2, C.cor);
   }
 
+  if (outfit) {
+    drawShirt(ctx, outfit, torsoY, torsoH, bodyPad);
+    if (outfit.shoes && pose !== 'seated' && pose !== 'kick') {
+      r(ctx, 10, legY + legH - (pose === 'walkB' ? 4 : 3), 4, 2, '#ed4b49');
+      r(ctx, 18, legY + legH - (pose === 'walkA' ? 4 : 3), 4, 2, '#ed4b49');
+    }
+  }
   // -- 팔 (완벽 좌우 대칭!) --
   const armL = bx0 - 4;
   const armR = bx0 + bw - 1;
@@ -596,7 +612,7 @@ export function drawHiResBaby(
     r(ctx, 6 - g.cheekExtraW, 7 + bob, 2, 4, C.hair);
     r(ctx, 24 + g.cheekExtraW, 7 + bob, 2, 4, C.hair);
   }
-  drawDetailedHat(ctx, 0, 2 + bob, hat, g.cheekExtraW);
+  drawHat(2 + bob, g.cheekExtraW);
 
   ctx.restore();
 }

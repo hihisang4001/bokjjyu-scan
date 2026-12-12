@@ -1,170 +1,148 @@
-import React, { useMemo, useState } from 'react';
+import { useRef, useState } from 'react';
+import { WEEKLY_PHOTO_ALBUM } from '../../data/weeklyPhotos';
 import { scannerSound } from '../../utils/sound';
-import type { MiniGameResult } from './types';
+import { StartCard, useGame, useGameFrame, type GameProps } from './arcade';
+import { memoryRecordKey, type MiniGameBestScores } from './types';
 
-interface MemoryMatchGameProps {
-  bestMoves?: number;
-  onComplete: (result: MiniGameResult) => void;
-}
-
-interface CardItem {
-  uid: number;
-  pairId: string;
+interface Card {
+  id: string;
   label: string;
-  imgSrc?: string;
-  emoji?: string;
+  src?: string;
 }
-
-const CARD_PAIRS: Omit<CardItem, 'uid'>[] = [
-  { pairId: 'test', label: '두 줄의 기적', imgSrc: './couple-frame-pixel.png' },
-  { pairId: 'us', label: '첫 아기집', imgSrc: './photos/w05_ultrasound.png' },
-  { pairId: 'sunset', label: '노을 바다', imgSrc: './photos/w09_sunset_beach.png' },
-  { pairId: 'berry', label: '달콤 딸기', emoji: '🍓' },
-  { pairId: 'duck', label: '노란 오리', emoji: '🦆' },
-  { pairId: 'milk', label: '든든 우유', emoji: '🥛' },
-];
-
-const CHEER_MESSAGES = [
-  '우와, 한 번에 찾으셨어요! 엄마 기억력 최고예요!',
-  '짝꿍 찾기 대성공! 제 두뇌도 같이 반짝반짝해져요!',
-  '헤헤, 정말 잘하시네요 엄마! 다음 카드도 화이팅!',
-  '딩동댕! 우리 엄마 완전 천재 아니세요?!',
-  '짝꿍 만났어요! 복쮸가 방에서 물개박수 치고 있어요!',
-];
-
-function createShuffledDeck(): CardItem[] {
-  const doubled: CardItem[] = [...CARD_PAIRS, ...CARD_PAIRS].map((item, idx) => ({
-    ...item,
-    uid: idx,
-  }));
-  for (let i = doubled.length - 1; i > 0; i--) {
+const toys = ['🍓', '🐥', '🍼', '🌙', '🧸', '🌷', '🎀', '🍊'];
+function shuffle<T>(input: T[]) {
+  const items = input.slice();
+  for (let i = items.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [doubled[i], doubled[j]] = [doubled[j], doubled[i]];
+    [items[i], items[j]] = [items[j], items[i]];
   }
-  return doubled;
+  return items;
 }
 
-export const MemoryMatchGame: React.FC<MemoryMatchGameProps> = ({ bestMoves, onComplete }) => {
-  const [deck, setDeck] = useState<CardItem[]>(() => createShuffledDeck());
+export function MemoryMatchGame({
+  bestScores,
+  onComplete,
+}: GameProps & { bestScores: MiniGameBestScores }) {
+  const [pairs, setPairs] = useState(6);
+  const bestScore = bestScores[memoryRecordKey(pairs)];
+  const [deck, setDeck] = useState<Card[]>([]);
+  const { week, collection, clock } = useGame(deck.length > 0);
   const [flipped, setFlipped] = useState<number[]>([]);
-  const [matchedPairs, setMatchedPairs] = useState<string[]>([]);
+  const [matched, setMatched] = useState<string[]>([]);
   const [moves, setMoves] = useState(0);
-  const [locked, setLocked] = useState(false);
-  const [cheer, setCheer] = useState('같은 그림 카드를 2장씩 찾아 보세요! 시간 제한은 없어요 ♥');
-  const [result, setResult] = useState<MiniGameResult | null>(null);
-
-  const isDone = useMemo(() => matchedPairs.length === CARD_PAIRS.length, [matchedPairs]);
-
-  const restart = () => {
-    setDeck(createShuffledDeck());
-    setFlipped([]);
-    setMatchedPairs([]);
-    setMoves(0);
-    setLocked(false);
-    setCheer('새 카드가 섞였어요! 천천히 편하게 찾아 보세요 ♥');
-    setResult(null);
-    scannerSound.play('unlock');
+  const [peek, setPeek] = useState(false);
+  const closeAt = useRef(0);
+  const album = WEEKLY_PHOTO_ALBUM.slice(0, week - 3);
+  const start = () => {
+    const cards: Card[] = shuffle(album)
+      .sort((a, b) => Number(collection.photos.includes(a.id)) - Number(collection.photos.includes(b.id)))
+      .slice(0, pairs)
+      .map((photo) => ({ id: photo.id, label: photo.title, src: photo.src }));
+    for (const icon of shuffle(toys).slice(0, pairs - cards.length))
+      cards.push({ id: icon, label: icon });
+    setDeck(shuffle([...cards, ...cards]));
+    setPeek(true);
+    closeAt.current = clock.now() + (pairs === 8 ? 850 : 1600);
   };
 
-  const handleCardClick = (card: CardItem) => {
-    if (locked || isDone) return;
-    if (flipped.includes(card.uid) || matchedPairs.includes(card.pairId)) return;
-
-    scannerSound.play('click');
-    const nextFlipped = [...flipped, card.uid];
-    setFlipped(nextFlipped);
-
-    if (nextFlipped.length === 2) {
-      const nextMoves = moves + 1;
-      setMoves(nextMoves);
-      const first = deck.find((c) => c.uid === nextFlipped[0])!;
-      const second = deck.find((c) => c.uid === nextFlipped[1])!;
-
-      if (first.pairId === second.pairId) {
-        const nextMatched = [...matchedPairs, first.pairId];
-        setMatchedPairs(nextMatched);
-        setFlipped([]);
-        scannerSound.play('sparkle');
-        setCheer(CHEER_MESSAGES[(nextMatched.length - 1) % CHEER_MESSAGES.length]);
-
-        if (nextMatched.length === CARD_PAIRS.length) {
-          const res: MiniGameResult = {
-            gameId: 'memory',
-            score: nextMoves,
-            scoreUnit: '번',
-            lowerIsBetter: true,
-            heartsEarned: 3,
-            nutritionEarned: 15,
-            summaryText: `${nextMoves}번 만에 6쌍 모두 완성!`,
-            bokjjyuReaction:
-              nextMoves <= 9
-                ? '우와!! 임신 건망증 같은 건 엄마한테 없나 봐요! 완전 기억력 천재예요!'
-                : '짝꿍 카드 전부 찾아 주셔서 감사해요 엄마! 두뇌 태교 만점이에요!',
-          };
-          setResult(res);
-          onComplete(res);
-        }
-      } else {
-        setLocked(true);
-        setCheer('아쉽지만 괜찮아요~ 방금 본 위치 기억해 두기!');
-        window.setTimeout(() => {
-          setFlipped([]);
-          setLocked(false);
-        }, 720);
-      }
+  useGameFrame(peek || flipped.length === 2, clock, () => {
+    if (closeAt.current && clock.now() >= closeAt.current) {
+      closeAt.current = 0;
+      setPeek(false);
+      setFlipped([]);
     }
-  };
+  });
+  function flip(i: number) {
+    if (clock.paused || peek || closeAt.current || flipped.includes(i) || matched.includes(deck[i].id))
+      return;
+    if (!flipped.length) {
+      setFlipped([i]);
+      scannerSound.play('click');
+      return;
+    }
+    const count = moves + 1;
+    setMoves(count);
+    if (deck[flipped[0]].id !== deck[i].id) {
+      setFlipped([...flipped, i]);
+      closeAt.current = clock.now() + 720;
+      return;
+    }
+    const next = [...matched, deck[i].id];
+    setMatched(next);
+    setFlipped([]);
+    scannerSound.play('sparkle');
+    if (next.length === pairs) {
+      const photos = next.filter((id) => album.some((p) => p.id === id));
+      onComplete({
+        gameId: 'memory',
+        score: count,
+        scoreUnit: '번',
+        lowerIsBetter: true,
+        recordKey: memoryRecordKey(pairs),
+        photos,
+        prizes: ['gold'],
+        bonus: Math.max(1, pairs * 2 - count) + pairs - 3,
+        heartsEarned: 3,
+        nutritionEarned: 15,
+        summaryText: pairs + '쌍을 ' + count + '번 만에 완성!',
+        detail: '추억 사진 ' + photos.length + '장을 도감에 담았어요.',
+        bokjjyuReaction: '사진 속 우리 가족을 다 찾았어요! 액자에 담아 두고두고 봐요.',
+      });
+    }
+  }
 
+  if (!deck.length)
+    return (
+      <StartCard icon="🃏" title="복쮸네 추억 짝맞추기" onStart={start}>
+        <p>잠깐 보여 드리는 카드를 기억했다가 똑같은 두 장을 찾아 주세요. 사진은 도감에 모여요.</p>
+        <div className="arc-choices">
+          {[4, 6, 8].map((n) => (
+            <button type="button" key={n} aria-pressed={pairs === n} onClick={() => setPairs(n)}>
+              {n}쌍
+            </button>
+          ))}
+        </div>
+        <small>
+          {pairs}쌍 {bestScore !== undefined ? '최소 ' + bestScore + '번' : '첫 기록에 도전해 보세요!'}
+        </small>
+      </StartCard>
+    );
   return (
     <div className="minigame-stage">
       <div className="minigame-hud">
-        <span>🃏 {matchedPairs.length} / {CARD_PAIRS.length}쌍</span>
-        <span>👆 {moves}번 시도</span>
-        {bestMoves !== undefined && <span>🏆 최소 {bestMoves}번</span>}
+        <span>
+          찾은 짝 {matched.length}/{pairs}
+        </span>
+        <span>{moves}번 시도</span>
       </div>
-
-      <p className="memory-cheer-bar">💬 “{cheer}”</p>
-
-      <div className="memory-grid-wrap">
-        <div className="memory-grid">
-          {deck.map((card) => {
-            const isOpen = flipped.includes(card.uid) || matchedPairs.includes(card.pairId);
-            const isMatched = matchedPairs.includes(card.pairId);
-            return (
-              <button
-                key={card.uid}
-                type="button"
-                className={`memory-card ${isOpen ? 'open' : ''} ${isMatched ? 'matched' : ''}`}
-                onClick={() => handleCardClick(card)}
-                aria-label={isOpen ? card.label : '뒤집힌 카드'}
-              >
-                {!isOpen ? (
-                  <span className="memory-card-back">★</span>
-                ) : card.imgSrc ? (
-                  <span className="memory-card-photo">
-                    <img src={card.imgSrc} alt={card.label} />
-                  </span>
-                ) : (
-                  <span className="memory-card-emoji">{card.emoji}</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {result && (
-          <div className="minigame-overlay">
-            <h4>🎉 {result.summaryText}</h4>
-            <p className="minigame-reward-line">
-              ❤️ 하트 +{result.heartsEarned} · 🍼 영양 +{result.nutritionEarned}% 충전!
-            </p>
-            <p>“{result.bokjjyuReaction}”</p>
-            <button type="button" className="primary-btn" onClick={restart}>
-              다시 섞어서 한 판 더!
+      <div className="arc-mission">
+        {peek
+          ? '위치를 기억해 주세요!'
+          : flipped.length === 2
+            ? '이 자리를 기억해 둘까요?'
+            : '사진 두 장을 골라 주세요.'}
+      </div>
+      <div
+        className="match-board"
+        style={{ gridTemplateColumns: 'repeat(' + (pairs === 6 ? 3 : 4) + ', 1fr)' }}
+      >
+        {deck.map((card, i) => {
+          const done = matched.includes(card.id);
+          const face = peek || flipped.includes(i) || done;
+          return (
+            <button
+              key={i}
+              type="button"
+              disabled={done || peek}
+              onClick={() => flip(i)}
+              className={done ? 'match-found' : face ? 'match-show' : ''}
+              aria-label={face ? card.label : i + 1 + '번 카드'}
+            >
+              {face ? card.src ? <img alt="" src={card.src} draggable={false} /> : card.label : '✦'}
             </button>
-          </div>
-        )}
+          );
+        })}
       </div>
     </div>
   );
-};
+}

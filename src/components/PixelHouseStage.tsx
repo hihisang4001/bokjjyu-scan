@@ -1,5 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ActiveInteraction, DoodleScene, SnackId, StageId, WeekData } from '../types';
+import { ROOMS } from '../data/playroom';
+import { findItem, type Collection } from '../data/collection';
+import { displaySlots, drawDisplay } from '../pixel/collectionArt';
+import { drawPlay } from '../pixel/play';
+import { brush } from '../pixel/brush';
 import { TOUCH_SPEECHES_BY_STAGE } from '../data/weeks';
 import { pickVariedSpeech } from '../data/interactions';
 import { getWeeklyPhoto } from '../data/weeklyPhotos';
@@ -43,6 +48,9 @@ import {
 
 interface PixelHouseStageProps {
   weekData: WeekData;
+  collection: Collection;
+  covered: boolean;
+  onPlay: (id: number | string) => void;
   displayBadge: string;
   scene: DoodleScene;
   annotation: string;
@@ -132,7 +140,7 @@ function drawPixelRectOutline(
 }
 
 export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
-  weekData,
+  weekData, collection, covered, onPlay,
   displayBadge,
   scene,
   annotation,
@@ -144,6 +152,8 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
   onRubPet,
   onOpenFamilyPhoto,
 }) => {
+  const room = ROOMS[weekData.week];
+  const outfit = findItem(collection.wear[weekData.week])?.outfit ?? room.outfit;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bubbleTailRef = useRef<HTMLSpanElement | null>(null);
   const [touchSpeech, setTouchSpeech] = useState<string | null>(null);
@@ -199,7 +209,8 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
     return () => window.clearTimeout(timer);
   }, [activeSpeech]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (covered) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -207,9 +218,15 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
 
     let rafId = 0;
     const startMs = performance.now();
+    let lastFrame = startMs;
 
     const render = (now: number) => {
       rafId = window.requestAnimationFrame(render);
+      // The room uses pixel-sized steps. Avoid repainting it at 90–120 Hz
+      // while the user is reading, without slowing the independent game loops.
+      if (now !== startMs && now - lastFrame < 31) return;
+      const dt = Math.max(0, Math.min(0.05, (now - lastFrame) / 1000));
+      lastFrame = now;
       const t = (now - startMs) / 1000;
       const st = animStateRef.current;
 
@@ -220,12 +237,21 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
       const interElapsed = interaction ? (now - interaction.startedAt) / 1000 : 0;
 
       const isNight = scene === 'nightGym' && !hasActiveInteraction;
+      const playing = interaction?.kind === 'play' ? interaction.playWith : undefined;
       const isSwimPose =
-        !hasActiveInteraction &&
+        (!hasActiveInteraction || typeof playing === 'number') &&
         ((weekData.stage === 4 && scene === 'idle') || scene === 'bubbles');
 
       // 1) 4~40주 매주 1개씩 누적 업그레이드되는 16비트 픽셀 방 (160x144)
-      drawPixelRoom(ctx, weekData.week, weekData.stage, t, isNight);
+      drawPixelRoom(ctx, weekData.week, weekData.stage, t, isNight, playing === weekData.week, collection.equipped.paper);
+      drawDisplay(ctx, collection, room, t, playing);
+      if (scene === 'idle' && !interaction) {
+        const { gleam } = brush(ctx);
+        const lift = Math.round(Math.sin(t * 3) * 2);
+        gleam(room.x + 5, room.y - 6 + lift, '#6c4636', 4);
+        gleam(room.x + 5, room.y - 6 + lift, '#fff486', 3);
+        gleam(room.x - 6, room.y - 3 - lift, '#fffde0', 1);
+      }
 
       // 왼쪽 벽 성장 눈금표 (말풍선 아래 벽면)
       const growthRatio = Math.max(0.08, Math.min(1, (weekData.week - 4) / 36));
@@ -282,7 +308,9 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
       let currentBabyX = 64;
 
       // ===== [교감 모드 우선 연출: 쓰다듬기 / 간식 먹방 / 까꿍 / 태담] =====
-      if (interaction) {
+      if (playing !== undefined) {
+        currentBabyX = drawPlay(ctx, playing, weekData.stage, outfit, interElapsed);
+      } else if (interaction) {
         const iMood: BabyMood =
           interaction.mood ?? (interaction.kind === 'pet' ? 'happy' : 'happy');
 
@@ -309,7 +337,8 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
             hiding ? 'seated' : 'happy',
             hiding ? 'normal' : 'happy',
             blink,
-            false
+            false,
+            outfit
           );
 
           // 앞쪽 귀여운 파스텔 줄무늬 까꿍 이불/상자!
@@ -380,7 +409,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           ctx.fillStyle = 'rgba(54, 31, 23, 0.24)';
           ctx.fillRect(bx + 16 - Math.round(growth.shadowW / 2), footY - 1, growth.shadowW, 3);
 
-          drawHiResBaby(ctx, bx, footY, weekData.stage, 'idle', pose, mood, blink, false);
+          drawHiResBaby(ctx, bx, footY, weekData.stage, 'idle', pose, mood, blink, false, outfit);
 
           if (showSnack) {
             drawSprite(ctx, snackSprite, snackX, snackY, BASE_PALETTE);
@@ -393,7 +422,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           ctx.fillStyle = 'rgba(54, 31, 23, 0.24)';
           ctx.fillRect(bx + 16 - Math.round(growth.shadowW / 2), footY - 1, growth.shadowW, 3);
 
-          drawHiResBaby(ctx, bx, footY + wiggleY, weekData.stage, 'idle', 'happy', 'happy', false, false);
+          drawHiResBaby(ctx, bx, footY + wiggleY, weekData.stage, 'idle', 'happy', 'happy', false, false, outfit);
 
           // 머리 위를 좌우로 부드럽게 쓰다듬는 엄마 손길!
           const handX = bx + 11 + Math.round(Math.sin(t * 9) * 5);
@@ -408,7 +437,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           const talkPose: BabyPose = iMood === 'happy' ? 'happy' : 'idle';
           ctx.fillStyle = 'rgba(54, 31, 23, 0.24)';
           ctx.fillRect(bx + 16 - Math.round(growth.shadowW / 2), footY - 1, growth.shadowW, 3);
-          drawHiResBaby(ctx, bx, footY + hop, weekData.stage, 'idle', talkPose, iMood, blink, false);
+          drawHiResBaby(ctx, bx, footY + hop, weekData.stage, 'idle', talkPose, iMood, blink, false, outfit);
           drawSprite(ctx, PROP_HEART, bx + 32, by + 2 + hop, BASE_PALETTE);
           drawSprite(ctx, PROP_STAR, bx - 10, by + 4 - hop, BASE_PALETTE);
         }
@@ -421,7 +450,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         const swimFootY = footY + Math.round(Math.sin(t * 3.2) * 2) + hopY;
         const flipX = Math.cos(t * 1.4) < 0;
 
-        drawHiResBaby(ctx, bx, swimFootY, weekData.stage, scene, 'swim', mood, blink, flipX);
+        drawHiResBaby(ctx, bx, swimFootY, weekData.stage, scene, 'swim', mood, blink, flipX, outfit);
 
         for (let i = 0; i < 6; i++) {
           const prog = (t * 0.75 + i * 0.17) % 1;
@@ -443,7 +472,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         currentBabyX = bx;
         ctx.fillStyle = 'rgba(54, 31, 23, 0.22)';
         ctx.fillRect(bx + 1, footY - 2, 30, 4);
-        drawHiResBaby(ctx, bx, footY, weekData.stage, scene, 'sleep', 'sleepy', true, false);
+        drawHiResBaby(ctx, bx, footY, weekData.stage, scene, 'sleep', 'sleepy', true, false, outfit);
 
         const zOff = Math.floor(t * 4) % 9;
         ctx.fillStyle = '#361F17';
@@ -478,7 +507,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           const minX = 38;
           const maxX = weekData.stage === 6 ? 72 : 88;
           if (now > st.pauseUntil) {
-            st.x += st.dir * 0.24;
+            st.x += st.dir * 14.4 * dt;
             if (st.x > maxX) {
               st.x = maxX;
               st.dir = -1;
@@ -611,7 +640,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           }
         }
 
-        drawHiResBaby(ctx, bx, footY + hopY, weekData.stage, scene, pose, mood, blink, flipX);
+        drawHiResBaby(ctx, bx, footY + hopY, weekData.stage, scene, pose, mood, blink, flipX, outfit);
 
         // 전경 소품
         switch (scene) {
@@ -1006,9 +1035,9 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
       });
     };
 
-    rafId = window.requestAnimationFrame(render);
+    render(startMs);
     return () => window.cancelAnimationFrame(rafId);
-  }, [weekData.week, weekData.stage, scene, interaction, bgmPlaying]);
+  }, [weekData.week, weekData.stage, scene, interaction, bgmPlaying, collection, covered, room, outfit]);
 
   const triggerTapCheer = (px: number, py: number) => {
     const now = performance.now();
@@ -1053,12 +1082,35 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = rubRef.current;
-    const wasTap = r.dist < 12 && !r.triggered;
+    const wasTap = r.down && r.dist < 12 && !r.triggered;
     r.down = false;
     if (wasTap) {
       const rect = e.currentTarget.getBoundingClientRect();
       const px = Math.round(((e.clientX - rect.left) / rect.width) * PIXEL_W);
       const py = Math.round(((e.clientY - rect.top) / rect.height) * PIXEL_H);
+      if (scene === 'idle' && !interaction) {
+        const radius = Math.max(12, 22 * PIXEL_W / rect.width);
+        if (Math.abs(px - room.x) < radius && Math.abs(py - room.y) < radius) {
+          onPlay(weekData.week);
+          return;
+        }
+        const slots = displaySlots(room);
+        if (collection.equipped.decor && px < 32 && Math.abs(py - slots.decor - 12) < 16) {
+          onPlay(collection.equipped.decor);
+          return;
+        }
+        if (collection.equipped.doll && px >= 131 && Math.abs(py - slots.doll - 10) < 16) {
+          onPlay(collection.equipped.doll);
+          return;
+        }
+        const earlier = Object.keys(ROOMS).map(Number).reverse()
+          .find(w => w < weekData.week && w >= [0, 4, 8, 13, 20, 28, 36][weekData.stage] &&
+            Math.hypot(px - ROOMS[w].x, py - ROOMS[w].y) < 9);
+        if (earlier) {
+          onPlay(earlier);
+          return;
+        }
+      }
       triggerTapCheer(px, py);
     }
   };
@@ -1084,17 +1136,17 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         onPointerCancel={() => {
           rubRef.current.down = false;
         }}
-        role="button"
-        tabIndex={0}
-        aria-label="복쮸의 뱃속 하우스 (터치하면 인사, 문지르면 쓰다듬기)"
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            triggerTapCheer(80, 54 + S);
-          }
-        }}
       >
         <canvas
+          role="button"
+          tabIndex={0}
+          aria-label="복쮸의 뱃속 하우스 (터치하면 인사, 문지르면 쓰다듬기)"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              triggerTapCheer(80, 54 + S);
+            }
+          }}
           ref={canvasRef}
           width={PIXEL_W}
           height={PIXEL_H}
@@ -1104,7 +1156,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         {/* 방 벽에 걸린 엄마·아빠 16비트 도트 가족사진 액자 (누르면 확대 보기!) */}
         <button
           type="button"
-          className={`room-couple-frame ${isNightScene ? 'night-dim' : ''}`}
+          className={`room-couple-frame frame-${collection.equipped.frame ?? 'wood'} ${isNightScene ? 'night-dim' : ''}`}
           style={{ left: framePos.left, top: framePos.top }}
           onPointerDown={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}
@@ -1150,6 +1202,12 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           LV.{weekData.stage} {weekData.stageName}
         </span>
         <span className="pixel-action-tag">{annotation}</span>
+      </div>
+      <div className="room-play-row">
+        <div><strong>{room.title}</strong><small>{outfit.name}</small></div>
+        <button className="room-try" type="button" onClick={() => onPlay(weekData.week)}>
+          <span aria-hidden="true">✦ </span>{room.action}
+        </button>
       </div>
     </div>
   );

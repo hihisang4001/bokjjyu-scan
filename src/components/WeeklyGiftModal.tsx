@@ -1,3 +1,4 @@
+import { ROOMS } from '../data/playroom';
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import type { WeekData } from '../types';
@@ -173,7 +174,10 @@ export const WeeklyGiftModal: React.FC<WeeklyGiftModalProps> = ({
                     {weekData.newItemEmoji} {weekData.newItemName}
                   </strong>
                   <span className="gift-item-size">
-                    복쮸 방에 이 도트 선물이 그대로 생겨요!
+                    {ROOMS[weekData.week].title} · {ROOMS[weekData.week].outfit.name}
+                  </span>
+                  <span className="gift-item-size">
+                    반짝이는 소품을 눌러 {ROOMS[weekData.week].action}
                   </span>
                   <span className="gift-item-size">
                     이번 주 크기: {weekData.sizeFruit} ({weekData.sizeMeasure})

@@ -60,7 +60,8 @@ export type SoundKind =
 export type SnackId = 'strawberry' | 'tangerine' | 'milk' | 'water' | 'folate' | 'cake';
 
 export interface ActiveInteraction {
-  kind: 'pet' | 'snack' | 'peekaboo' | 'talk';
+  kind: 'pet' | 'snack' | 'peekaboo' | 'talk' | 'play';
+  playWith?: number | string;
   snackId?: SnackId;
   startedAt: number;
   speech: string;

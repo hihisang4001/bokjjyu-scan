@@ -1,3 +1,5 @@
+import { findItem } from '../../data/collection';
+import { useGame } from './arcade';
 import React, { useEffect, useRef, useState } from 'react';
 import type { StageId } from '../../types';
 import { drawHiResBaby } from '../../pixel/babyHiRes';
@@ -43,17 +45,14 @@ const GRAVITY = 420;
 const JUMP_VY = -168;
 const DOUBLE_JUMP_VY = -148;
 
-export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
-  stage,
-  bestDistance,
-  onComplete,
-}) => {
+export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({ stage, bestDistance, onComplete }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [phase, setPhase] = useState<'ready' | 'playing' | 'done'>('ready');
   const [distance, setDistance] = useState(0);
+  const [trail, setTrail] = useState('별 3개를 모아요');
   const [bonus, setBonus] = useState(0);
   const [lives, setLives] = useState(3);
-  const [result, setResult] = useState<MiniGameResult | null>(null);
+  const { clock, outfit } = useGame(phase === 'playing');
 
   const stRef = useRef({
     y: 0, // 땅 위 높이(음수 = 공중)
@@ -63,6 +62,10 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
     distance: 0,
     bonus: 0,
     lives: 3,
+    stars: 0,
+    bonusUntil: 0,
+    nextStar: 0,
+    trips: 0,
     invulnUntil: 0,
     happyUntil: 0,
     obstacles: [] as Obstacle[],
@@ -81,6 +84,10 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
       distance: 0,
       bonus: 0,
       lives: 3,
+      stars: 0,
+      bonusUntil: 0,
+      nextStar: 0,
+      trips: 0,
       invulnUntil: 0,
       happyUntil: 0,
       obstacles: [],
@@ -92,13 +99,13 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
     setDistance(0);
     setBonus(0);
     setLives(3);
-    setResult(null);
+
     setPhase('playing');
     scannerSound.play('unlock');
   };
 
   const triggerJump = () => {
-    if (phase !== 'playing') return;
+    if (clock.paused || phase !== 'playing') return;
     const st = stRef.current;
     if (st.jumpsLeft <= 0) return;
     if (st.jumpsLeft === 2) {
@@ -113,7 +120,7 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (phase !== 'playing') return;
+      if (clock.paused || phase !== 'playing') return;
       if (e.code === 'Space' || e.code === 'ArrowUp') {
         e.preventDefault();
         triggerJump();
@@ -124,16 +131,19 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
   }, [phase]);
 
   useEffect(() => {
+    if (phase !== 'playing') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     let rafId = 0;
-    let lastTs = performance.now();
+    let lastTs = clock.now();
 
-    const tick = (now: number) => {
+    const tick = () => {
       rafId = window.requestAnimationFrame(tick);
+      if (clock.paused) return;
+      const now = clock.now();
       const dt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
       const t = now / 1000;
@@ -143,7 +153,8 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
       ctx.clearRect(0, 0, GW, GH);
 
       // 거리에 따라 설원 아침 -> 노을 -> 오로라 별밤으로 분위기 변화!
-      const cycle = Math.floor(st.distance / 150) % 3;
+      const transformed = now < st.bonusUntil;
+      const cycle = transformed ? 2 : Math.floor(st.distance / 120) % 3;
       const skyTop = cycle === 0 ? '#DDF4FF' : cycle === 1 ? '#FFE0C4' : '#28335C';
       const skyBot = cycle === 0 ? '#F4FCFF' : cycle === 1 ? '#FFF4D8' : '#3E4F82';
       ctx.fillStyle = skyTop;
@@ -155,7 +166,7 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
       if (cycle === 2) {
         ctx.fillStyle = '#FFF7C2';
         for (let i = 0; i < 12; i++) {
-          const sx = ((i * 29 - Math.floor(st.scrollX * 0.12)) % GW + GW) % GW;
+          const sx = (((i * 29 - Math.floor(st.scrollX * 0.12)) % GW) + GW) % GW;
           const sy = (i * 17 + 7) % 52;
           ctx.fillRect(sx, sy, 2, 2);
         }
@@ -179,7 +190,7 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
       const cx1 = GW - cloudShift;
       ctx.fillRect(cx1, 16, 20, 5);
       ctx.fillRect(cx1 + 4, 13, 12, 3);
-      const cx2 = (GW + 80 - cloudShift) % (GW + 40) - 20;
+      const cx2 = ((GW + 80 - cloudShift) % (GW + 40)) - 20;
       ctx.fillRect(cx2, 28, 16, 4);
       ctx.fillRect(cx2 + 3, 25, 10, 3);
 
@@ -215,7 +226,17 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
         }
 
         // 장애물 & 공중 간식 스폰
-        if (st.distance >= st.nextSpawnDist) {
+        if (transformed && now > st.nextStar) {
+          st.nextStar = now + 280;
+          st.pickups.push({
+            id: st.nextId++,
+            x: GW + 8,
+            y: GROUND_Y - 22 - 28 * Math.abs(Math.sin(t * 2)),
+            kind: 'heart',
+            taken: false,
+          });
+        }
+        if (!transformed && st.distance >= st.nextSpawnDist) {
           const minGap = Math.max(14, 24 - st.distance * 0.02);
           st.nextSpawnDist = st.distance + minGap + Math.random() * 14;
 
@@ -241,13 +262,13 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
           st.obstacles.push(obs);
 
           // 장애물 위나 사이에 반짝이는 간식/별 스폰!
-          if (Math.random() < 0.68) {
+          if (Math.random() < 0.92) {
             const pr = Math.random();
             st.pickups.push({
               id: st.nextId++,
               x: GW + 12 + (Math.random() < 0.5 ? 0 : 28),
               y: GROUND_Y - (obs.yOffset > 0 ? 44 : 32 + Math.floor(Math.random() * 14)),
-              kind: pr < 0.45 ? 'berry' : pr < 0.85 ? 'star' : 'heart',
+              kind: pr < 0.23 ? 'berry' : pr < 0.9 ? 'star' : 'heart',
               taken: false,
             });
           }
@@ -264,14 +285,22 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
           pk.x -= movePx;
           if (!pk.taken) {
             const hit =
-              pk.x + 10 > babyLeft &&
-              pk.x < babyRight &&
-              pk.y + 10 > babyTop &&
-              pk.y < babyBottom;
+              pk.x + 10 > babyLeft && pk.x < babyRight && pk.y + 10 > babyTop && pk.y < babyBottom;
             if (hit) {
               pk.taken = true;
               const add = pk.kind === 'heart' ? 20 : 10;
               st.bonus += add;
+              if (pk.kind === 'star' && !transformed) {
+                st.stars++;
+                if (st.stars >= 3) {
+                  st.stars = 0;
+                  st.trips++;
+                  st.bonusUntil = now + 5200;
+                  st.obstacles = [];
+                  st.nextSpawnDist = st.distance + 24;
+                  scannerSound.play('milestone');
+                }
+              }
               st.happyUntil = now + 380;
               setBonus(st.bonus);
               scannerSound.play(pk.kind === 'heart' ? 'sparkle' : 'munch');
@@ -282,7 +311,12 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
         });
 
         // 장애물 이동 & 충돌 판정
-        const isInvuln = now < st.invulnUntil;
+        setTrail(
+          now < st.bonusUntil
+            ? '판다 변신! 하트 길 ' + Math.ceil((st.bonusUntil - now) / 1000) + '초'
+            : ['아침 설원', '노을 고개', '별빛 언덕'][cycle] + ' · 별 ' + st.stars + '/3'
+        );
+        const isInvuln = now < st.invulnUntil || now < st.bonusUntil;
         st.obstacles = st.obstacles.filter((ob) => {
           ob.x -= movePx * (ob.kind === 'bird' ? 1.12 : 1);
           const obLeft = ob.x + 2;
@@ -292,6 +326,8 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
 
           if (
             !isInvuln &&
+            now >= st.invulnUntil &&
+            st.lives > 0 &&
             obRight > babyLeft &&
             obLeft < babyRight &&
             obBottom > babyTop &&
@@ -309,6 +345,8 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
               const res: MiniGameResult = {
                 gameId: 'runner',
                 score: distM,
+                bonus: Math.floor(st.bonus / 30) + st.trips * 2,
+                detail: '스테이지 ' + (Math.floor(distM / 120) + 1) + ' · 하트 길 ' + st.trips + '회',
                 scoreUnit: 'm',
                 heartsEarned: distM >= 120 ? 3 : 2,
                 nutritionEarned,
@@ -318,7 +356,7 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
                     ? `우와!! ${distM}m나 신나게 달렸어요! 엄마 점프 타이밍 진짜 프로예요!`
                     : `깡총깡총 ${distM}m 대모험 완료! 저랑 같이 뛰어 주셔서 너무 재밌었어요 엄마!`,
               };
-              setResult(res);
+
               setPhase('done');
               onComplete(res);
             }
@@ -331,8 +369,7 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
       for (const pk of st.pickups) {
         const px = Math.round(pk.x);
         const py = Math.round(pk.y + Math.sin(t * 5 + pk.id) * 2);
-        const sp =
-          pk.kind === 'berry' ? PROP_STRAWBERRY : pk.kind === 'heart' ? PROP_HEART : PROP_STAR;
+        const sp = pk.kind === 'berry' ? PROP_STRAWBERRY : pk.kind === 'heart' ? PROP_HEART : PROP_STAR;
         drawSprite(ctx, sp, px, py, BASE_PALETTE);
       }
 
@@ -391,8 +428,7 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
               ? 'walkA'
               : 'walkB'
             : 'idle';
-        const mood =
-          now < st.invulnUntil ? 'pout' : now < st.happyUntil || inAir ? 'happy' : 'normal';
+        const mood = now < st.invulnUntil ? 'pout' : now < st.happyUntil || inAir ? 'happy' : 'normal';
         drawHiResBaby(
           ctx,
           BABY_X,
@@ -402,23 +438,30 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
           pose,
           mood,
           false,
-          false
+          false,
+          transformed ? findItem('penguin')?.outfit : outfit
         );
       }
     };
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [phase, stage, onComplete]);
+  }, [phase, stage, onComplete, clock, outfit]);
 
   return (
     <div className="minigame-stage">
       <div className="minigame-hud">
-        <span>🐧 {distance}m (+{bonus})</span>
-        <span>{'❤️'.repeat(Math.max(0, lives))}{'🤍'.repeat(Math.max(0, 3 - lives))}</span>
+        <span>
+          🐧 {distance}m (+{bonus})
+        </span>
+        <span>
+          {'❤️'.repeat(Math.max(0, lives))}
+          {'🤍'.repeat(Math.max(0, 3 - lives))}
+        </span>
         {bestDistance !== undefined && <span>🏆 최고 {bestDistance}m</span>}
       </div>
 
+      {phase === 'playing' && <div className="arc-mission">{trail}</div>}
       <div className="minigame-canvas-wrap">
         <canvas
           ref={canvasRef}
@@ -431,24 +474,11 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
           }}
         />
 
-        {phase === 'playing' && (
-          <button
-            type="button"
-            className="runner-jump-pad"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              triggerJump();
-            }}
-          >
-            ⬆️ 깡총 점프! (공중에서 한 번 더 누르면 2단 점프!)
-          </button>
-        )}
-
         {phase === 'ready' && (
           <div className="minigame-overlay">
             <h4>🐧 복쮸의 빙판 대모험</h4>
             <p>
-              장애물(빙판 구멍·안전 콘·상자·구름)을 점프로 깡총 피해요!
+              별 3개를 모으면 판다로 변신해 하트 길을 달려요!
               <br />
               <strong>공중에서 한 번 더 누르면 2단 점프!</strong> (하트 3칸 ❤️❤️❤️)
             </p>
@@ -457,20 +487,19 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({
             </button>
           </div>
         )}
-
-        {phase === 'done' && result && (
-          <div className="minigame-overlay">
-            <h4>🎉 {result.summaryText}</h4>
-            <p className="minigame-reward-line">
-              ❤️ 하트 +{result.heartsEarned} · 🍼 영양 +{result.nutritionEarned}% 충전!
-            </p>
-            <p>“{result.bokjjyuReaction}”</p>
-            <button type="button" className="primary-btn" onClick={startGame}>
-              기록 경신 도전!
-            </button>
-          </div>
-        )}
       </div>
+      {phase === 'playing' && (
+        <button
+          type="button"
+          className="runner-jump-pad"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            triggerJump();
+          }}
+        >
+          깡총! 한 번 더 누르면 2단 점프
+        </button>
+      )}
     </div>
   );
 };

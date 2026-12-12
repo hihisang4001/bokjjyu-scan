@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "test": "npm run build && npm run build:mobile && playwright test",
+    "test:mobile": "playwright test",
+    "build:mobile": "node scripts/mobile-preview.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -14,6 +17,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",

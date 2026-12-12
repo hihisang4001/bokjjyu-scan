@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { StartCard, useGame } from './arcade';
 import type { StageId } from '../../types';
 import { drawHiResBaby } from '../../pixel/babyHiRes';
 import { scannerSound } from '../../utils/sound';
@@ -18,6 +19,9 @@ interface RhythmNote {
   lane: Lane;
   targetMs: number;
   freq: number;
+  holdMs: number;
+  held: boolean;
+  played: boolean;
   hit: boolean;
   missed: boolean;
 }
@@ -123,8 +127,22 @@ const DIFF_CONFIG: Record<
   },
 };
 
+const TRACKS = [
+  {
+    name: '달빛 산책',
+    beat: 550,
+    melody: [0, 2, 3, 2, 5, 4, 3, 2, 1, 0, 2, 4, 3, 2, 1, 0, 3, 4, 5, 7, 5, 4, 2, 0],
+  },
+  {
+    name: '파도 왈츠',
+    beat: 460,
+    melody: [2, 5, 7, 3, 5, 6, 1, 3, 5, 3, 4, 3, 2, 3, 5, 6, 5, 2, 3, 4, 5, 3, 1, 0],
+  },
+  { name: '별빛 축제', beat: 430, melody: [] },
+];
+const SCALE = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5];
 const GW = 160;
-const GH = 152;
+const GH = 166;
 const TARGET_Y = 104;
 const LANE_CENTERS: Record<Lane, number> = { 0: 32, 1: 80, 2: 128 };
 const LANE_COLORS: Record<Lane, string> = { 0: '#F7C63E', 1: '#FF8E9B', 2: '#6ED4B5' };
@@ -135,15 +153,17 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
   onComplete,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [difficulty, setDifficulty] = useState<RhythmDifficulty>('hard');
+  const [difficulty, setDifficulty] = useState<RhythmDifficulty>('normal');
   const [phase, setPhase] = useState<'ready' | 'playing' | 'done'>('ready');
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
-  const [judge, setJudge] = useState<{ text: string; tone: 'perfect' | 'great' | 'miss' } | null>(
-    null
-  );
-  const [result, setResult] = useState<MiniGameResult | null>(null);
-  const [grade, setGrade] = useState<string>('S');
+  const [judge, setJudge] = useState<{ text: string; tone: 'perfect' | 'great' | 'miss' } | null>(null);
+  const { clock, outfit } = useGame(phase === 'playing', () => held.current.clear());
+  const [trackIndex, setTrackIndex] = useState(0);
+  const track = TRACKS[trackIndex];
+  // Tie the sustain bonus to the original press, even if a second tap lands
+  // in the same lane just before the tail crosses the target.
+  const held = useRef(new Map<Lane, RhythmNote | null>());
 
   const stRef = useRef({
     diff: 'hard' as RhythmDifficulty,
@@ -163,11 +183,24 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
 
   const startGame = (selectedDiff: RhythmDifficulty = difficulty) => {
     const cfg = DIFF_CONFIG[selectedDiff];
-    const filtered = CHART_ENTRIES.filter((e) => selectedDiff === 'hard' || !e.hardOnly);
+    const beat = (track.beat * cfg.beatMs) / DIFF_CONFIG.normal.beatMs;
+    const chart: ChartEntry[] = track.melody.length
+      ? track.melody.map((pitch, i) => ({
+          lane: (pitch % 3) as Lane,
+          beat: i + 3 + (trackIndex === 1 && i % 3 === 1 ? 0.25 : 0),
+          freq: SCALE[pitch],
+        }))
+      : CHART_ENTRIES;
+    const filtered = chart.filter((e) => selectedDiff === 'hard' || !e.hardOnly);
+    held.current.clear();
     const notes: RhythmNote[] = filtered.map((e, idx) => ({
       id: idx + 1,
       lane: e.lane,
-      targetMs: e.beat * cfg.beatMs,
+      targetMs: e.beat * beat,
+      holdMs:
+        idx % 6 === 2 && (filtered[idx + 1]?.beat ?? 40) - e.beat >= 0.95 ? Math.round(beat * 0.66) : 0,
+      held: false,
+      played: false,
       freq: e.freq,
       hit: false,
       missed: false,
@@ -175,8 +208,8 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
 
     stRef.current = {
       diff: selectedDiff,
-      startTime: performance.now(),
-      endMs: 39.5 * cfg.beatMs,
+      startTime: clock.now(),
+      endMs: notes[notes.length - 1].targetMs + 1000,
       notes,
       totalNotes: notes.length,
       score: 0,
@@ -191,14 +224,14 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
     setScore(0);
     setCombo(0);
     setJudge(null);
-    setResult(null);
     setPhase('playing');
     scannerSound.play('unlock');
   };
 
   const tapLane = (lane: Lane) => {
-    if (phase !== 'playing') return;
-    const now = performance.now();
+    if (phase !== 'playing' || clock.paused || held.current.has(lane)) return;
+    held.current.set(lane, null);
+    const now = clock.now();
     const st = stRef.current;
     const cfg = DIFF_CONFIG[st.diff];
     const elapsed = now - st.startTime;
@@ -216,6 +249,7 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
     }
 
     if (bestNote && bestAbs <= cfg.goodMs) {
+      held.current.set(lane, bestNote);
       bestNote.hit = true;
       st.combo += 1;
       st.maxCombo = Math.max(st.maxCombo, st.combo);
@@ -263,8 +297,17 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
         tapLane(2);
       }
     };
+    const release = (e: KeyboardEvent) => {
+      if (['KeyA', 'ArrowLeft'].includes(e.code)) held.current.delete(0);
+      if (['KeyS', 'Space', 'ArrowDown'].includes(e.code)) held.current.delete(1);
+      if (['KeyD', 'ArrowRight'].includes(e.code)) held.current.delete(2);
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', release);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', release);
+    };
   }, [phase]);
 
   useEffect(() => {
@@ -275,8 +318,13 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
 
     let rafId = 0;
 
-    const tick = (now: number) => {
+    const tick = () => {
       rafId = window.requestAnimationFrame(tick);
+      if (clock.paused) {
+        held.current.clear();
+        return;
+      }
+      const now = clock.now();
       const st = stRef.current;
       const cfg = DIFF_CONFIG[st.diff];
       const t = now / 1000;
@@ -304,9 +352,7 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
       ([0, 1, 2] as Lane[]).forEach((lane) => {
         const cx = LANE_CENTERS[lane];
         const flashing = now < st.laneFlashUntil[lane];
-        ctx.fillStyle = flashing
-          ? 'rgba(255, 245, 200, 0.25)'
-          : 'rgba(255, 248, 232, 0.08)';
+        ctx.fillStyle = flashing ? 'rgba(255, 245, 200, 0.25)' : 'rgba(255, 248, 232, 0.08)';
         ctx.fillRect(cx - 18, 0, 36, TARGET_Y + 12);
 
         // 레인 경계 점선
@@ -326,6 +372,24 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
         const elapsed = now - st.startTime;
 
         for (const n of st.notes) {
+          if (!n.played && elapsed >= n.targetMs) {
+            n.played = true;
+            if (elapsed - n.targetMs < 100) scannerSound.playNote(n.freq / 2, 0.25, 0.035);
+          }
+          if (
+            n.hit &&
+            n.holdMs &&
+            !n.held &&
+            held.current.get(n.lane) === n &&
+            elapsed >= n.targetMs + n.holdMs &&
+            elapsed <= n.targetMs + n.holdMs + 90
+          ) {
+            n.held = true;
+            st.score += 35;
+            setScore(st.score);
+            scannerSound.playNote(n.freq * 1.5, 0.19, 0.05);
+            setJudge({ text: '길게 +35', tone: 'perfect' });
+          }
           if (!n.hit && !n.missed && elapsed - n.targetMs > cfg.goodMs + 30) {
             n.missed = true;
             st.combo = 0;
@@ -336,13 +400,21 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
 
         // 내려오는 3레인 도트 음표 노트
         for (const n of st.notes) {
-          if (n.hit || n.missed) continue;
+          if (n.missed || n.held || (n.hit && !n.holdMs)) continue;
           const timeToHit = n.targetMs - elapsed;
-          if (timeToHit > cfg.travelMs || timeToHit < -200) continue;
+          if (timeToHit > cfg.travelMs || timeToHit < -Math.max(220, n.holdMs)) continue;
           const prog = 1 - timeToHit / cfg.travelMs;
           const ny = Math.round(prog * TARGET_Y);
           const cx = LANE_CENTERS[n.lane];
 
+          if (n.holdMs) {
+            const tail = Math.round((TARGET_Y * n.holdMs) / cfg.travelMs);
+            ctx.fillStyle = LANE_COLORS[n.lane];
+            ctx.fillRect(cx - 5, ny - tail, 10, Math.min(tail, TARGET_Y - ny + tail));
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(cx - 1, ny - tail, 2, Math.min(tail, TARGET_Y - ny + tail));
+            if (n.hit) continue;
+          }
           ctx.fillStyle = '#1E110E';
           ctx.fillRect(cx - 12, ny - 5, 24, 10);
           ctx.fillStyle = LANE_COLORS[n.lane];
@@ -354,23 +426,21 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
         if (elapsed >= st.endMs) {
           const hitTotal = st.perfects + st.greats + st.goods;
           const acc = Math.round((hitTotal / Math.max(1, st.totalNotes)) * 100);
-          const computedGrade =
-            acc >= 92 ? 'S+' : acc >= 82 ? 'S' : acc >= 68 ? 'A' : 'B';
-          setGrade(computedGrade);
+          const computedGrade = acc >= 92 ? 'S+' : acc >= 82 ? 'S' : acc >= 68 ? 'A' : 'B';
 
           const res: MiniGameResult = {
             gameId: 'rhythm',
             score: st.score,
+            bonus: Math.floor(st.maxCombo / 3),
+            detail: track.name + ' · 길게 누르기 ' + st.notes.filter((n) => n.held).length + '번 성공',
             scoreUnit: '점',
             heartsEarned: computedGrade.startsWith('S') ? 3 : 2,
             nutritionEarned: 15,
             summaryText: `[${computedGrade}등급] ${st.score}점 · 정확도 ${acc}% (최대 ${st.maxCombo}콤보)`,
-            bokjjyuReaction:
-              computedGrade.startsWith('S')
-                ? '와아아!! 엄마 손끝이 피아니스트 같아요! 복쮸 신나서 춤췄어요!'
-                : '랄랄라~ 빠른 박자도 멋지게 연주해 주셔서 정말 신났어요 엄마!',
+            bokjjyuReaction: computedGrade.startsWith('S')
+              ? '와아아!! 엄마 손끝이 피아니스트 같아요! 복쮸 신나서 춤췄어요!'
+              : '랄랄라~ 빠른 박자도 멋지게 연주해 주셔서 정말 신났어요 엄마!',
           };
-          setResult(res);
           setPhase('done');
           onComplete(res);
           return;
@@ -390,13 +460,50 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
         happy ? 'happy' : 'idle',
         happy ? 'happy' : 'normal',
         false,
-        false
+        false,
+        outfit
       );
     };
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [phase, stage, onComplete]);
+  }, [phase, stage, onComplete, track, outfit, clock]);
+
+  if (phase === 'ready')
+    return (
+      <StartCard icon="🎵" title="두근두근 리듬" onStart={() => startGame(difficulty)} label="연주 시작">
+        <p>음표가 네모 안에 오면 아래의 같은 색을 눌러요. 꼬리가 긴 음은 끝까지 누르면 35점 추가!</p>
+        <div className="arc-choices">
+          {TRACKS.map((song, i) => (
+            <button
+              key={song.name}
+              type="button"
+              aria-pressed={i === trackIndex}
+              onClick={() => setTrackIndex(i)}
+            >
+              {song.name}
+            </button>
+          ))}
+        </div>
+        <div className="arc-choices">
+          {(['normal', 'hard'] as const).map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={difficulty === d}
+              onClick={() => setDifficulty(d)}
+            >
+              {DIFF_CONFIG[d].label}
+            </button>
+          ))}
+        </div>
+        <small>
+          {trackIndex === 2 && difficulty === 'hard'
+            ? '별빛 축제 도전은 양손 동시 연주예요.'
+            : '한 손으로 연주할 수 있어요.'}
+        </small>
+      </StartCard>
+    );
 
   return (
     <div className="minigame-stage">
@@ -417,51 +524,6 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
             {judge.text}
           </span>
         )}
-
-        {phase === 'ready' && (
-          <div className="minigame-overlay">
-            <h4>💓 두근두근 3레인 리듬 태교</h4>
-            <p>
-              3줄로 빠르게 내려오는 노트를 아래 버튼으로 톡톡 연주해 주세요!
-              <br />
-              <strong>🔥 도전! 모드</strong>는 고속 템포 + 양손 동시타까지 나와요!
-            </p>
-            <div className="rhythm-diff-row">
-              {(['normal', 'hard'] as RhythmDifficulty[]).map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  className={`rhythm-diff-btn ${difficulty === d ? 'active' : ''}`}
-                  onClick={() => {
-                    scannerSound.play('click');
-                    setDifficulty(d);
-                  }}
-                >
-                  {DIFF_CONFIG[d].label}
-                </button>
-              ))}
-            </div>
-            <button type="button" className="primary-btn" onClick={() => startGame(difficulty)}>
-              {DIFF_CONFIG[difficulty].label} 연주 시작!
-            </button>
-          </div>
-        )}
-
-        {phase === 'done' && result && (
-          <div className="minigame-overlay">
-            <h4>
-              🏆 {grade}등급 · {result.score}점!
-            </h4>
-            <p className="minigame-reward-line">
-              ❤️ 하트 +{result.heartsEarned} · 🍼 영양 +{result.nutritionEarned}% 충전!
-            </p>
-            <p>{result.summaryText}</p>
-            <p>“{result.bokjjyuReaction}”</p>
-            <button type="button" className="primary-btn" onClick={() => startGame(difficulty)}>
-              다시 도전하기!
-            </button>
-          </div>
-        )}
       </div>
 
       {/* 3레인 대형 도트 리듬 터치 패드 (양손 멀티터치 지원!) */}
@@ -469,11 +531,12 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
         <button
           type="button"
           className="rhythm-lane-btn lane-0"
-          disabled={phase !== 'playing'}
           onPointerDown={(e) => {
             e.preventDefault();
+            e.currentTarget.setPointerCapture(e.pointerId);
             tapLane(0);
           }}
+          onLostPointerCapture={() => held.current.delete(0)}
         >
           <span>💛</span>
           <strong>왼쪽</strong>
@@ -481,11 +544,12 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
         <button
           type="button"
           className="rhythm-lane-btn lane-1"
-          disabled={phase !== 'playing'}
           onPointerDown={(e) => {
             e.preventDefault();
+            e.currentTarget.setPointerCapture(e.pointerId);
             tapLane(1);
           }}
+          onLostPointerCapture={() => held.current.delete(1)}
         >
           <span>💖</span>
           <strong>가운데</strong>
@@ -493,11 +557,12 @@ export const HeartbeatRhythmGame: React.FC<HeartbeatRhythmGameProps> = ({
         <button
           type="button"
           className="rhythm-lane-btn lane-2"
-          disabled={phase !== 'playing'}
           onPointerDown={(e) => {
             e.preventDefault();
+            e.currentTarget.setPointerCapture(e.pointerId);
             tapLane(2);
           }}
+          onLostPointerCapture={() => held.current.delete(2)}
         >
           <span>💚</span>
           <strong>오른쪽</strong>

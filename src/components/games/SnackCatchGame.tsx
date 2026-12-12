@@ -1,3 +1,4 @@
+import { useGame } from './arcade';
 import React, { useEffect, useRef, useState } from 'react';
 import type { StageId } from '../../types';
 import { drawHiResBaby } from '../../pixel/babyHiRes';
@@ -40,7 +41,13 @@ interface CatchPop {
 
 const GW = 160;
 const GH = 156;
-const DURATION_SEC = 25;
+const DURATION_SEC = 30;
+const ORDERS = [
+  { name: '딸기 우유', needs: ['strawberry', 'milk'] },
+  { name: '귤 주스', needs: ['tangerine', 'water'] },
+  { name: '과일 믹스', needs: ['tangerine', 'strawberry', 'milk'] },
+];
+const FOOD: Record<string, string> = { strawberry: '🍓', tangerine: '🍊', milk: '🥛', water: '💧' };
 
 const GOOD_ITEMS: { kind: FallingItem['kind']; points: number; weight: number }[] = [
   { kind: 'strawberry', points: 10, weight: 26 },
@@ -70,17 +77,15 @@ function getItemSprite(kind: FallingItem['kind']): readonly string[] | null {
   }
 }
 
-export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({
-  stage,
-  bestScore,
-  onComplete,
-}) => {
+export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({ stage, bestScore, onComplete }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [phase, setPhase] = useState<'ready' | 'playing' | 'done'>('ready');
   const [score, setScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(DURATION_SEC);
+  const [recipe, setRecipe] = useState({ cups: 0, step: 0 });
+  const order = ORDERS[recipe.cups % ORDERS.length];
   const [caughtCount, setCaughtCount] = useState(0);
-  const [result, setResult] = useState<MiniGameResult | null>(null);
+  const { clock, outfit } = useGame(phase === 'playing');
 
   const stateRef = useRef({
     babyX: 64,
@@ -94,11 +99,13 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({
     lastSpawn: 0,
     score: 0,
     caught: 0,
+    step: 0,
+    cups: 0,
     startTime: 0,
   });
 
   const startGame = () => {
-    const now = performance.now();
+    const now = clock.now();
     stateRef.current = {
       babyX: 64,
       targetX: 64,
@@ -111,27 +118,32 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({
       lastSpawn: now,
       score: 0,
       caught: 0,
+      step: 0,
+      cups: 0,
       startTime: now,
     };
     setScore(0);
     setCaughtCount(0);
     setTimeLeft(DURATION_SEC);
-    setResult(null);
+
     setPhase('playing');
     scannerSound.play('unlock');
   };
 
   useEffect(() => {
+    if (phase !== 'playing') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     let rafId = 0;
-    let lastTs = performance.now();
+    let lastTs = clock.now();
 
-    const tick = (now: number) => {
+    const tick = () => {
       rafId = window.requestAnimationFrame(tick);
+      if (clock.paused) return;
+      const now = clock.now();
       const dt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
       const t = now / 1000;
@@ -147,8 +159,8 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({
       ctx.fillRect(0, GH - 48, GW, 22);
 
       // 천천히 흐르는 도트 구름
-      const c1 = Math.floor(t * 7) % (GW + 32) - 24;
-      const c2 = (Math.floor(t * 5) + 90) % (GW + 32) - 24;
+      const c1 = (Math.floor(t * 7) % (GW + 32)) - 24;
+      const c2 = ((Math.floor(t * 5) + 90) % (GW + 32)) - 24;
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(c1, 18, 22, 6);
       ctx.fillRect(c1 + 4, 14, 14, 4);
@@ -174,6 +186,8 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({
           const res: MiniGameResult = {
             gameId: 'catch',
             score: finalScore,
+            bonus: st.cups * 2,
+            detail: '주스 ' + st.cups + '잔 완성 · 한 잔에 2코인',
             scoreUnit: '점',
             heartsEarned: 3,
             nutritionEarned,
@@ -183,7 +197,7 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({
                 ? '우와 엄마 최고예요!! 맛있는 간식 왕창 받아먹어서 배가 든든해요!'
                 : '냠냠~ 엄마가 간식 챙겨 주셔서 힘이 불끈불끈 솟아나요!',
           };
-          setResult(res);
+
           setPhase('done');
           onComplete(res);
           return;
@@ -218,6 +232,10 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({
               }
             }
           }
+          if (st.nextId % 3 === 1) {
+            kind = ORDERS[st.cups % ORDERS.length].needs[st.step] as FallingItem['kind'];
+            points = 10;
+          }
           st.items.push({
             id: st.nextId++,
             x: 10 + Math.floor(Math.random() * (GW - 28)),
@@ -246,6 +264,17 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({
             } else {
               st.score += item.points;
               st.caught += 1;
+              const needs = ORDERS[st.cups % ORDERS.length].needs;
+              if (item.kind === needs[st.step]) {
+                st.step++;
+                if (st.step === needs.length) {
+                  st.score += 60;
+                  st.step = 0;
+                  st.cups++;
+                  scannerSound.play('milestone');
+                }
+                setRecipe({ cups: st.cups, step: st.step });
+              }
               st.happyUntil = now + 480;
               st.pops.push({
                 x: babyCx,
@@ -283,6 +312,12 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({
           ctx.fillRect(ix + 4, iy + 4, 2, 1);
           ctx.fillRect(ix + 8, iy + 4, 2, 1);
         } else {
+          if (item.kind === ORDERS[st.cups % ORDERS.length].needs[st.step]) {
+            ctx.fillStyle = '#ffcf54';
+            ctx.fillRect(ix - 3, iy - 3, 16, 16);
+            ctx.fillStyle = '#fffae1';
+            ctx.fillRect(ix - 2, iy - 2, 14, 14);
+          }
           const sp = getItemSprite(item.kind);
           if (sp) drawSprite(ctx, sp, ix, iy, BASE_PALETTE);
         }
@@ -305,7 +340,7 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({
 
       ctx.fillStyle = 'rgba(54, 31, 23, 0.24)';
       ctx.fillRect(bx + 5, footY - 1, 22, 3);
-      drawHiResBaby(ctx, bx, footY, stage, 'idle', pose, mood, false, st.facingLeft);
+      drawHiResBaby(ctx, bx, footY, stage, 'idle', pose, mood, false, st.facingLeft, outfit);
 
       // 획득 이펙트 팝업
       st.pops = st.pops.filter((p) => now - p.bornAt < 600);
@@ -326,10 +361,10 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [phase, stage, onComplete]);
+  }, [phase, stage, onComplete, clock, outfit]);
 
   const moveToPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (phase !== 'playing') return;
+    if (clock.paused || phase !== 'playing') return;
     const rect = e.currentTarget.getBoundingClientRect();
     const relX = ((e.clientX - rect.left) / rect.width) * GW;
     stateRef.current.targetX = Math.max(2, Math.min(GW - 34, relX - 16));
@@ -338,11 +373,24 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({
   return (
     <div className="minigame-stage">
       <div className="minigame-hud">
-        <span>🍓 {score}점 ({caughtCount}개)</span>
+        <span>
+          🍓 {score}점 ({caughtCount}개)
+        </span>
         <span>⏱️ {timeLeft}초</span>
         {bestScore !== undefined && <span>🏆 최고 {bestScore}점</span>}
       </div>
 
+      {phase === 'playing' && (
+        <div className="arc-mission">
+          {order.name}{' '}
+          {order.needs.map((food, i) => (
+            <span key={food} className={i === recipe.step ? 'order-next' : ''}>
+              {i < recipe.step ? '✓' : FOOD[food]}
+            </span>
+          ))}{' '}
+          · {recipe.cups}잔
+        </div>
+      )}
       <div className="minigame-canvas-wrap">
         <canvas
           ref={canvasRef}
@@ -362,25 +410,12 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({
           <div className="minigame-overlay">
             <h4>🍓 영양 간식 받기</h4>
             <p>
-              손가락을 좌우로 문질러 복쮸를 움직여 주세요!
+              좌우로 밀어 금빛 재료를 순서대로 받아요.
               <br />
-              간식·물·엽산은 냠냠 받고, 초록 냄새 구름은 쏙 피해요!
+              주스 한 잔에 60점! 초록 구름은 피해요.
             </p>
             <button type="button" className="primary-btn" onClick={startGame}>
               게임 시작!
-            </button>
-          </div>
-        )}
-
-        {phase === 'done' && result && (
-          <div className="minigame-overlay">
-            <h4>🎉 {result.summaryText}</h4>
-            <p className="minigame-reward-line">
-              ❤️ 하트 +{result.heartsEarned} · 🍼 영양 +{result.nutritionEarned}% 충전!
-            </p>
-            <p>“{result.bokjjyuReaction}”</p>
-            <button type="button" className="primary-btn" onClick={startGame}>
-              한 판 더 하기!
             </button>
           </div>
         )}

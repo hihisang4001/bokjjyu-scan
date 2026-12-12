@@ -37,6 +37,8 @@ export async function requestBokjjyuAiReply(params: {
   history: ChatTurn[];
   memories: string[];
 }): Promise<BokjjyuAiReply | null> {
+  // The optional offline build uses the existing on-device reply library.
+  if (window.location.protocol === 'file:') return null;
   const endpoint = resolveChatEndpoint();
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), 8500);

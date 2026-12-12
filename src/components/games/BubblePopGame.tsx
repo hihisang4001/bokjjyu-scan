@@ -1,237 +1,184 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { scannerSound } from '../../utils/sound';
-import type { MiniGameResult } from './types';
+import { StartCard, useGame, type GameProps } from './arcade';
 
-interface BubblePopGameProps {
-  bestScore?: number;
-  onComplete: (result: MiniGameResult) => void;
+const icons = ['♥', '★', '♫', '◆', '✿'];
+const notes = [523, 587, 659, 784, 880, 1047, 1175, 1319];
+const cols = 5,
+  rows = 6,
+  turns = 12;
+
+function adjacent(a: number, b: number) {
+  return (
+    Math.abs((a % cols) - (b % cols)) <= 1 && Math.abs(Math.floor(a / cols) - Math.floor(b / cols)) <= 1
+  );
+}
+function makeBoard(prev: number[] = [], remove: number[] = []) {
+  const next = Array<number>(cols * rows);
+  for (let x = 0; x < cols; x++) {
+    let row = rows - 1;
+    for (let y = rows - 1; y >= 0; y--) {
+      const i = y * cols + x;
+      if (prev[i] !== undefined && !remove.includes(i)) next[row-- * cols + x] = prev[i];
+    }
+    while (row >= 0) next[row-- * cols + x] = Math.floor(Math.random() * icons.length);
+  }
+  if (!prev.length || !next.some((v, i) => i % cols !== 0 && v === next[i - 1])) {
+    next[1] = next[2] = next[0];
+  }
+  return next;
 }
 
-interface Bubble {
-  id: number;
-  x: number; // % 10..86
-  y: number; // % 105..-10
-  speed: number;
-  size: number; // px 40..58
-  kind: 'bubble' | 'heart' | 'star' | 'note';
-  emoji: string;
-  points: number;
-  swayOffset: number;
-}
-
-interface PopBurst {
-  id: number;
-  x: number;
-  y: number;
-  text: string;
-}
-
-// 맑은 펜타토닉 오르골 음계 (아무 순서로 터뜨려도 예쁜 화음이 됨!)
-const ORGEL_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
-const DURATION_SEC = 25;
-
-export const BubblePopGame: React.FC<BubblePopGameProps> = ({ bestScore, onComplete }) => {
-  const [phase, setPhase] = useState<'ready' | 'playing' | 'done'>('ready');
+export function BubblePopGame({ bestScore, onComplete }: GameProps) {
+  const [board, setBoard] = useState<number[]>([]);
   const [score, setScore] = useState(0);
-  const [popped, setPopped] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(DURATION_SEC);
-  const [bubbles, setBubbles] = useState<Bubble[]>([]);
-  const [bursts, setBursts] = useState<PopBurst[]>([]);
-  const [result, setResult] = useState<MiniGameResult | null>(null);
-
-  const ref = useRef({
-    nextId: 1,
-    noteIdx: 0,
-    score: 0,
-    popped: 0,
-    startTime: 0,
-    lastSpawn: 0,
-    bubbles: [] as Bubble[],
-  });
-
-  const startGame = () => {
-    const now = performance.now();
-    ref.current = {
-      nextId: 1,
-      noteIdx: 0,
-      score: 0,
-      popped: 0,
-      startTime: now,
-      lastSpawn: 0,
-      bubbles: [],
-    };
-    setScore(0);
-    setPopped(0);
-    setTimeLeft(DURATION_SEC);
-    setBubbles([]);
-    setBursts([]);
-    setResult(null);
-    setPhase('playing');
-    scannerSound.play('unlock');
+  const [left, setLeft] = useState(turns);
+  const [bestChain, setBestChain] = useState(0);
+  const [message, setMessage] = useState('같은 무늬를 이어요. 대각선도 OK!');
+  const [selected, setSelected] = useState<number[]>([]);
+  const path = useRef<number[]>([]);
+  const pointer = useRef<number | null>(null);
+  const point = useRef({ x: 0, y: 0 });
+  const reset = () => {
+    pointer.current = null;
+    path.current = [];
+    setSelected([]);
+  };
+  const { clock } = useGame(board.length > 0, reset);
+  const extend = (index: number) => {
+    const list = path.current;
+    const last = list[list.length - 1];
+    if (last === index || index < 0 || index >= board.length) return;
+    if (list.length && (!adjacent(last, index) || board[last] !== board[index])) return;
+    if (list[list.length - 2] === index) list.pop();
+    else if (!list.includes(index)) {
+      list.push(index);
+      scannerSound.playNote(notes[(list.length - 1) % notes.length], 0.16);
+    }
+    setSelected([...list]);
   };
 
-  useEffect(() => {
-    if (phase !== 'playing') return;
+  // A fast thumb swipe may arrive as a single event several cells away.
+  // Sample the line between events, ignoring the gaps around corners.
+  function trace(e: React.PointerEvent<HTMLDivElement>) {
+    if (pointer.current !== e.pointerId || clock.paused) return;
+    const b = e.currentTarget.getBoundingClientRect();
+    const start = point.current;
+    const x = Math.max(-1, Math.min(cols + 1, ((e.clientX - b.left) / b.width) * cols));
+    const y = Math.max(-1, Math.min(rows + 1, ((e.clientY - b.top) / b.height) * rows));
+    const steps = Math.ceil(Math.hypot(x - start.x, y - start.y) * 4);
+    for (let step = 1; step <= steps; step++) {
+      const px = start.x + ((x - start.x) * step) / steps;
+      const py = start.y + ((y - start.y) * step) / steps;
+      const col = Math.floor(px),
+        row = Math.floor(py);
+      if (col < 0 || col >= cols || row < 0 || row >= rows) continue;
+      if (Math.hypot(px - col - 0.5, py - row - 0.5) < 0.48) extend(row * cols + col);
+    }
+    point.current = { x, y };
+  }
 
-    let rafId = 0;
-    let lastTs = performance.now();
-
-    const tick = (now: number) => {
-      rafId = window.requestAnimationFrame(tick);
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
-      lastTs = now;
-      const st = ref.current;
-
-      const elapsed = (now - st.startTime) / 1000;
-      const remain = Math.max(0, DURATION_SEC - elapsed);
-      setTimeLeft(Math.ceil(remain));
-
-      if (remain <= 0) {
-        const res: MiniGameResult = {
-          gameId: 'bubbles',
-          score: st.score,
-          scoreUnit: '점',
-          heartsEarned: 2,
-          nutritionEarned: 10,
-          summaryText: `방울 ${st.popped}개 톡톡 · ${st.score}점!`,
-          bokjjyuReaction:
-            '까르르~ 오르골 방울 소리 들으면서 노니까 마음이 너무 포근하고 신나요 엄마!',
-        };
-        setResult(res);
-        setPhase('done');
-        onComplete(res);
-        return;
-      }
-
-      if (now - st.lastSpawn > 540 && st.bubbles.length < 11) {
-        st.lastSpawn = now;
-        const r = Math.random();
-        const spec =
-          r < 0.22
-            ? { kind: 'heart' as const, emoji: '💖', points: 15, size: 46 }
-            : r < 0.36
-              ? { kind: 'star' as const, emoji: '⭐', points: 20, size: 44 }
-              : r < 0.52
-                ? { kind: 'note' as const, emoji: '🎵', points: 15, size: 46 }
-                : { kind: 'bubble' as const, emoji: '🫧', points: 10, size: 52 };
-        st.bubbles.push({
-          id: st.nextId++,
-          x: 10 + Math.random() * 76,
-          y: 104,
-          speed: 24 + Math.random() * 18,
-          size: spec.size,
-          kind: spec.kind,
-          emoji: spec.emoji,
-          points: spec.points,
-          swayOffset: Math.random() * Math.PI * 2,
-        });
-      }
-
-      st.bubbles = st.bubbles
-        .map((b) => ({
-          ...b,
-          y: b.y - b.speed * dt,
-          x: Math.max(6, Math.min(86, b.x + Math.sin(now / 480 + b.swayOffset) * 10 * dt)),
-        }))
-        .filter((b) => b.y > -16);
-
-      setBubbles([...st.bubbles]);
-    };
-
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [phase, onComplete]);
-
-  const handlePop = (b: Bubble) => {
-    if (phase !== 'playing') return;
-    const st = ref.current;
-    st.bubbles = st.bubbles.filter((item) => item.id !== b.id);
-    st.score += b.points;
-    st.popped += 1;
-
-    const noteFreq = ORGEL_SCALE[st.noteIdx % ORGEL_SCALE.length];
-    st.noteIdx += 1;
-    scannerSound.playNote(noteFreq, 0.26, 0.06);
-
-    setScore(st.score);
-    setPopped(st.popped);
-    setBubbles([...st.bubbles]);
-
-    const burstId = Date.now() + Math.random();
-    setBursts((prev) => [...prev.slice(-6), { id: burstId, x: b.x, y: b.y, text: `+${b.points}` }]);
-    window.setTimeout(() => {
-      setBursts((prev) => prev.filter((item) => item.id !== burstId));
-    }, 520);
+  const finishChain = () => {
+    const chain = path.current;
+    reset();
+    if (clock.paused || chain.length < 2) return;
+    const isBurst = chain.length >= 5;
+    const removed = isBurst ? board.flatMap((v, i) => (v === board[chain[0]] ? [i] : [])) : chain;
+    const gain = chain.length * (chain.length + 1) * 5 + (removed.length - chain.length) * 10;
+    const best = Math.max(bestChain, chain.length);
+    const total = score + gain;
+    if (isBurst) scannerSound.play('sparkle');
+    setBestChain(best);
+    setMessage((isBurst ? '같은 무늬 모두 팡! ' : chain.length + '개 연결! ') + '+' + gain + '점');
+    setScore(total);
+    if (left === 1) {
+      onComplete({
+        gameId: 'bubbles',
+        score: total,
+        scoreUnit: '점',
+        heartsEarned: 2,
+        nutritionEarned: 12,
+        bonus: best,
+        summaryText: '방울 잇기 ' + total + '점',
+        detail: '가장 긴 멜로디 ' + best + '음',
+        bokjjyuReaction: '엄마가 그려 준 멜로디가 물방울처럼 톡톡! 또 듣고 싶어요.',
+      });
+      return;
+    }
+    setLeft(left - 1);
+    setBoard(makeBoard(board, removed));
   };
-
+  if (!board.length)
+    return (
+      <StartCard icon="🫧" title="오르골 방울 잇기" onStart={() => setBoard(makeBoard())}>
+        <p>같은 무늬의 이웃 방울을 두 개 이상 이어 손을 떼세요. 한 음씩 멜로디가 생겨요.</p>
+        <p>다섯 개를 이으면 같은 무늬가 모두 터져요! 기회는 12번이에요.</p>
+        {bestScore !== undefined && <small>최고 {bestScore}점</small>}
+      </StartCard>
+    );
   return (
     <div className="minigame-stage">
       <div className="minigame-hud">
-        <span>🫧 {score}점 ({popped}개)</span>
-        <span>⏱️ {timeLeft}초</span>
-        {bestScore !== undefined && <span>🏆 최고 {bestScore}점</span>}
+        <span>{score}점</span>
+        <span>최장 {bestChain}개</span>
+        <span>{left}번 남음</span>
       </div>
-
-      <div className="bubble-arena">
-        {bubbles.map((b) => (
+      <div className="arc-mission" aria-live="polite">
+        {selected.length ? selected.length + '개 연결 중' : message}
+      </div>
+      <div
+        className="link-board"
+        onPointerDown={(e) => {
+          if (clock.paused || pointer.current !== null) return;
+          const el = (e.target as Element).closest('[data-cell]');
+          if (!el) return;
+          pointer.current = e.pointerId;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          const index = Number(el.getAttribute('data-cell'));
+          point.current = { x: (index % cols) + 0.5, y: Math.floor(index / cols) + 0.5 };
+          extend(index);
+        }}
+        onPointerMove={trace}
+        onPointerUp={(e) => {
+          if (e.pointerId !== pointer.current) return;
+          trace(e);
+          finishChain();
+        }}
+        onLostPointerCapture={(e) => {
+          if (pointer.current === e.pointerId) reset();
+        }}
+        onPointerCancel={reset}
+      >
+        {board.map((value, index) => (
           <button
-            key={b.id}
+            key={index}
             type="button"
-            className={`bubble-orb bubble-${b.kind}`}
-            style={{
-              left: `${b.x}%`,
-              top: `${b.y}%`,
-              width: `${b.size}px`,
-              height: `${b.size}px`,
+            data-cell={index}
+            aria-pressed={selected.includes(index)}
+            onClick={(e) => {
+              if (!e.detail) {
+                if (selected[selected.length - 1] === index) finishChain();
+                else extend(index);
+              }
             }}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              handlePop(b);
-            }}
-            aria-label={`${b.emoji} 방울 터뜨리기`}
+            className={'orb orb-' + value}
           >
-            <span>{b.emoji}</span>
+            {icons[value]}
           </button>
         ))}
-
-        {bursts.map((bp) => (
-          <span
-            key={bp.id}
-            className="bubble-pop-text"
-            style={{ left: `${bp.x}%`, top: `${bp.y}%` }}
-            aria-hidden="true"
-          >
-            {bp.text}
-          </span>
-        ))}
-
-        {phase === 'ready' && (
-          <div className="minigame-overlay">
-            <h4>🫧 뽀글뽀글 비눗방울 톡톡</h4>
-            <p>
-              둥실둥실 떠오르는 방울을 톡톡 터뜨려 주세요!
-              <br />
-              터질 때마다 맑은 오르골 음계가 울려요 🎵
-            </p>
-            <button type="button" className="primary-btn" onClick={startGame}>
-              게임 시작!
-            </button>
-          </div>
-        )}
-
-        {phase === 'done' && result && (
-          <div className="minigame-overlay">
-            <h4>🎉 {result.summaryText}</h4>
-            <p className="minigame-reward-line">
-              ❤️ 하트 +{result.heartsEarned} · 🍼 영양 +{result.nutritionEarned}% 충전!
-            </p>
-            <p>“{result.bokjjyuReaction}”</p>
-            <button type="button" className="primary-btn" onClick={startGame}>
-              한 판 더 하기!
-            </button>
-          </div>
-        )}
+        <svg viewBox="0 0 100 120" preserveAspectRatio="none" aria-hidden="true">
+          <polyline
+            points={selected
+              .map((i) => (i % cols) * 20 + 10 + ',' + (Math.floor(i / cols) * 20 + 10))
+              .join(' ')}
+            stroke="#fffbe7"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        </svg>
       </div>
     </div>
   );
-};
+}
