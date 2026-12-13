@@ -7,7 +7,10 @@ import {
 } from '../utils/pregnancy';
 import type { PregnancyStatus } from '../types';
 
+import type { Progress } from '../data/backup';
+import { SaveTransfer } from './SaveTransfer';
 interface SettingsModalProps {
+  progress:Progress;
   open: boolean;
   status: PregnancyStatus;
   talkTurnCount: number;
@@ -20,18 +23,21 @@ interface SettingsModalProps {
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   status,
+  progress,
   talkTurnCount,
   talkMemories,
   onClearTalkMemory,
   onSaveEdd,
   onClose,
 }) => {
+  const [transfer,setTransfer]=useState(false);
   const [eddInput, setEddInput] = useState(status.eddIso);
   const [gaWeeks, setGaWeeks] = useState(status.weeks);
   const [gaDays, setGaDays] = useState(status.days);
   const [mode, setMode] = useState<'ga' | 'edd'>('ga');
 
   useEffect(() => {
+    if (!open) setTransfer(false);
     if (open) {
       setEddInput(status.eddIso);
       setGaWeeks(status.weeks);
@@ -65,9 +71,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       <div className="modal-sheet modal-compact" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <h3>복쮸 하우스 기준일 설정</h3>
+            <h3>복쮸 하우스 설정</h3>
             <p className="modal-sub">
-              병원에서 최종 예정일이 조정되면 언제든 바꿀 수 있어요.
+              {transfer?'새 휴대폰으로 진행 기록을 옮겨요.':'기준일을 바꾸거나 기록을 백업할 수 있어요.'}
             </p>
           </div>
           <button type="button" className="icon-close-btn" onClick={onClose} aria-label="닫기">
@@ -76,6 +82,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         <div className="settings-body">
+          <button type="button" className="secondary-btn transfer-toggle" onClick={()=>setTransfer(!transfer)}>{transfer?'기준일 설정으로':'백업 · 복원 / 휴대폰 이전'}</button>
+          {transfer ? <SaveTransfer progress={progress}/> : <>
           <div className="segmented-tabs">
             <button
               type="button"
@@ -198,6 +206,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </li>
             </ul>
           </div>
+          </>}
         </div>
       </div>
     </div>

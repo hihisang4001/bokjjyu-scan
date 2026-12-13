@@ -8,11 +8,19 @@ import {
   CATALOG,
   DOLLS,
 } from '../src/data/collection.ts';
-import { ballAt, stepFruit, HEIGHT, WIDTH, STEPS_PER_SEC } from '../src/components/games/fruitBoard.ts';
+import {
+  ballAt,
+  harvestFruit,
+  stepFruit,
+  HEIGHT,
+  WIDTH,
+  STEPS_PER_SEC,
+} from '../src/components/games/fruitBoard.ts';
+import { oceanPace, orderSeconds, linkSeconds, songSpeed } from '../src/components/games/difficulty.ts';
 import { games } from './support.mjs';
 
 test('only earned items may be equipped, coins are not charged twice', () => {
-  const start = readCollection('{"coins": 15}');
+  const start = readCollection('{"coins": 100}');
   expect(equip(start, 8, findItem('bed'))).toBe(start);
   expect(equip(start, 8, DOLLS[1])).toBe(start);
   const piano = equip(start, 8, findItem('piano'));
@@ -81,7 +89,7 @@ test('duplicate plush rewards, damaged storage and unowned overrides', () => {
     { gameId: 'claw', score: 300, prizes: ['lulu', 'mint', 'mint'], bonus: 6 }
   );
   expect(r.reward.duplicates).toBe(2);
-  expect(r.reward.coins).toBe(22);
+  expect(r.reward.coins).toBe(10);
   expect(r.collection.owned).toEqual(['lulu', 'mint', 'dollmaker']);
   expect(readCollection(JSON.stringify(r.collection))).toEqual(r.collection);
 });
@@ -108,5 +116,57 @@ test('unequal fruit settle inside both walls at high speed', () => {
     expect(f.x).toBeLessThanOrEqual(WIDTH - f.r);
     expect(f.y).toBeLessThanOrEqual(HEIGHT - f.r);
     expect(Math.abs(f.vy)).toBeLessThan(4);
+  }
+});
+
+test('difficulty increases across zone changes and remains playable on long runs', () => {
+  const start = oceanPace(0);
+  const third = oceanPace(239);
+  const fourth = oceanPace(240);
+  expect(fourth.zone).toBe(start.zone);
+  expect(fourth.level).toBe(3);
+  expect(fourth.speed).toBeGreaterThan(third.speed);
+  expect(third.speed).toBeGreaterThan(start.speed);
+  expect(fourth.gap).toBeLessThan(start.gap);
+  expect(fourth.sway).toBe(0);
+  const late = oceanPace(100000);
+  expect(late.sway).toBeGreaterThan(0);
+  expect(late.gap).toBeGreaterThanOrEqual(59);
+  expect(late.speed).toBeLessThanOrEqual(104);
+  expect(orderSeconds(4)).toBeLessThan(orderSeconds(0));
+  expect(orderSeconds(10000)).toBeGreaterThanOrEqual(16);
+  expect(linkSeconds(13)).toBeLessThan(linkSeconds(1));
+  expect(linkSeconds(10000)).toBeGreaterThanOrEqual(3);
+  expect(songSpeed(2)).toBeGreaterThan(songSpeed(1));
+  expect(songSpeed(10000)).toBeLessThanOrEqual(1.42);
+});
+
+test('a longer swim and a better board remain independent of the highest points', () => {
+  const initial = readCollection(null);
+  const best = { ocean: 700, 'ocean-distance': 321, memory: 7, 'memory-4': 5, 'memory-points': 800 };
+  const swim = settleGame(initial, best, { gameId: 'ocean', score: 580, oceanDistance: 400 });
+  expect(swim.scores).toEqual({ ...best, 'ocean-distance': 400 });
+  const album = settleGame(initial, best, {
+    gameId: 'memory',
+    recordKey: 'memory-points',
+    score: 700,
+    fewestMoves: { 4: 6, 6: 6, 8: 10 },
+  });
+  expect(album.scores).toEqual({ ...best, memory: 6, 'memory-8': 10 });
+});
+
+test('watermelons are harvested repeatedly without clearing smaller fruit', () => {
+  const cherry = ballAt(10, HEIGHT - 9, 0);
+  const balls = [cherry];
+  let count = 0;
+  for (let run = 1; run <= 2; run++) {
+    balls.push(ballAt(75, 160, 6), ballAt(150, 160, 6));
+    for (let i = 0; i < STEPS_PER_SEC; i++) {
+      stepFruit(balls, () => {});
+      harvestFruit(balls, () => count++);
+      if (i === 10) expect(balls.some((f) => f.level === 7)).toBe(true);
+    }
+    expect(count).toBe(run);
+    expect(balls).toEqual([cherry]);
   }
 });

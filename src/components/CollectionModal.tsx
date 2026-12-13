@@ -10,6 +10,8 @@ import {
   type Collection,
   type Shelf,
 } from '../data/collection';
+import { achievements, arrivals, available, rankOf } from '../data/shop';
+import type { MiniGameBestScores } from './games/types';
 import { ROOMS } from '../data/playroom';
 import { WEEKLY_PHOTO_ALBUM } from '../data/weeklyPhotos';
 import type { WeekData } from '../types';
@@ -71,6 +73,7 @@ export function CollectionModal({
   collection,
   week,
   unlockedWeek,
+  scores,
   onChange,
   onClose,
   onGame,
@@ -79,6 +82,7 @@ export function CollectionModal({
   collection: Collection;
   week: WeekData;
   unlockedWeek: number;
+  scores: MiniGameBestScores;
   onChange: (next: Collection) => void;
   onClose: () => void;
   onGame: () => void;
@@ -91,7 +95,13 @@ export function CollectionModal({
   const list = useRef<HTMLDivElement>(null);
   const past = previousOutfits(week.week, unlockedWeek);
   const weekly = showPast && tab === 'outfit' && past.length > 0;
-  const items = weekly ? past : CATALOG.filter((i) => i.shelf === tab);
+  const items = weekly
+    ? past
+    : CATALOG.filter((i) => i.shelf === tab).sort((a, b) => {
+        const weight = (i: Collectible) =>
+          collection.owned.includes(i.id) ? 0 : !available(i, unlockedWeek) ? 3 : i.price ? 1 : 2;
+        return weight(a) - weight(b);
+      });
   const owned = (i: Collectible) => !!i.fromWeek || collection.owned.includes(i.id);
   const active = (i: Collectible) =>
     (i.shelf === 'outfit' ? collection.wear[week.week] : collection.equipped[i.shelf]) === i.id;
@@ -99,7 +109,10 @@ export function CollectionModal({
     items.find((i) => i.id === choice) ?? items.find(active) ?? items.find(owned) ?? items[0];
   const isWorn = selected && active(selected);
   const buying = selected && !owned(selected);
-  const canBuy = selected && (selected.price ?? Infinity) <= collection.coins;
+  const locked = buying && !available(selected, unlockedWeek);
+  const goal = achievements.find((a) => a.id === selected?.id);
+  const featured = arrivals.find((i) => i.release === Math.max(5, unlockedWeek));
+  const canBuy = selected && !locked && (selected.price ?? Infinity) <= collection.coins;
   const photos = WEEKLY_PHOTO_ALBUM.filter((p) => collection.photos.includes(p.id));
 
   function apply(item: Collectible) {
@@ -159,21 +172,34 @@ export function CollectionModal({
           <div className="try-box" aria-live="polite">
             <Preview week={week} collection={collection} item={selected} />
             <div>
-              <strong>{selected.name}</strong>
+              <strong>
+                <span className="rank-badge" data-rank={rankOf(selected)}>
+                  {rankOf(selected)}
+                </span>{' '}
+                {selected.name}
+              </strong>
               <small>
                 {feedback ||
                   (buying
-                    ? (selected.hint ??
-                      (canBuy
-                        ? '구매하면 바로 적용돼요.'
-                        : selected.price! - collection.coins + '코인이 더 필요해요.'))
+                    ? locked
+                      ? selected.release + '주에 열려요 · ' + selected.price + '코인'
+                      : goal
+                        ? goal.title + ' ' + (scores[goal.key] ?? 0) + ' / ' + goal.goal + goal.unit
+                        : (selected.hint ??
+                          (canBuy
+                            ? '구매하면 바로 적용돼요.'
+                            : selected.price! - collection.coins + '코인이 더 필요해요.'))
                     : selected.shelf === 'outfit'
                       ? week.week + '주에만 입어요. 다음 주에는 새 옷이 열려요.'
                       : selected.line
                         ? '방에 놓고 톡 눌러 보세요.'
                         : '방에 적용하면 계속 유지돼요.')}
               </small>
-              {buying && !canBuy ? (
+              {locked ? (
+                <button type="button" disabled className="arc-btn">
+                  {selected.release}주에 구매 가능
+                </button>
+              ) : buying && !canBuy ? (
                 <button className="arc-btn" type="button" onClick={onGame}>
                   게임으로 얻기
                 </button>
@@ -253,6 +279,25 @@ export function CollectionModal({
                   ))}
                 </div>
               )}
+              {!weekly && featured && (
+                <button
+                  className="shop-feature"
+                  type="button"
+                  onClick={() => {
+                    setTab(featured.shelf);
+                    setShowPast(false);
+                    setChoice(featured.id);
+                    setFeedback('');
+                    requestAnimationFrame(() =>
+                      list.current
+                        ?.querySelector('[aria-pressed="true"].shop-tile')
+                        ?.scrollIntoView({ block: 'nearest' })
+                    );
+                  }}
+                >
+                  <span>{unlockedWeek < 5 ? '다음 주' : '이번 주'} 신상품</span> {featured.name} ›
+                </button>
+              )}
               <div className="shop-count">
                 {weekly
                   ? '지난 옷 · ' + past.length + '벌'
@@ -265,6 +310,7 @@ export function CollectionModal({
                     key={item.id}
                     type="button"
                     data-item={item.id}
+                    data-future={!owned(item) && !available(item, unlockedWeek)}
                     aria-pressed={item.id === selected.id}
                     className="shop-tile"
                     onClick={() => {
@@ -273,6 +319,11 @@ export function CollectionModal({
                       scannerSound.play('click');
                     }}
                   >
+                    {!weekly && (
+                      <span className="rank-badge" data-rank={rankOf(item)}>
+                        {rankOf(item)}
+                      </span>
+                    )}
                     <CollectibleIcon item={item} />
                     <span>{item.name}</span>
                     <small>
@@ -282,9 +333,13 @@ export function CollectionModal({
                           ? item.fromWeek + '주'
                           : owned(item)
                             ? '보유 중'
-                            : item.price
-                              ? item.price + '코인'
-                              : '게임 선물'}
+                            : !available(item, unlockedWeek)
+                              ? item.release + '주 공개'
+                              : item.price
+                                ? item.price + '코인'
+                                : item.rank === '전설'
+                                  ? '업적 선물'
+                                  : '게임 선물'}
                     </small>
                   </button>
                 ))}

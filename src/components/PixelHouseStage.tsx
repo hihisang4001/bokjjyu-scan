@@ -1115,6 +1115,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
     }
   };
 
+  const frameColors=findItem(collection.equipped.frame)?.colors;
   const framePos = ROOM_FRAME_POS[weekData.stage];
   const isNightScene = scene === 'nightGym' && interaction === null;
   const weeklyPhoto = getWeeklyPhoto(weekData.week);
@@ -1157,7 +1158,7 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
         <button
           type="button"
           className={`room-couple-frame frame-${collection.equipped.frame ?? 'wood'} ${isNightScene ? 'night-dim' : ''}`}
-          style={{ left: framePos.left, top: framePos.top }}
+          style={{ left: framePos.left, top: framePos.top, background: frameColors ? `repeating-linear-gradient(45deg, ${frameColors[0]} 0 4px, ${frameColors[1]} 4px 8px)` : undefined }}
           onPointerDown={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}
           onClick={(e) => {

@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import { scannerSound } from '../../utils/sound';
-import { StartCard, useGame, type GameProps } from './arcade';
+import { linkSeconds } from './difficulty';
+import { useGameFrame, useRun, StartCard, useGame, type GameProps } from './arcade';
 
 const icons = ['♥', '★', '♫', '◆', '✿'];
 const notes = [523, 587, 659, 784, 880, 1047, 1175, 1319];
 const cols = 5,
-  rows = 6,
-  turns = 12;
+  rows = 6;
 
 function adjacent(a: number, b: number) {
   return (
@@ -32,7 +32,9 @@ function makeBoard(prev: number[] = [], remove: number[] = []) {
 export function BubblePopGame({ bestScore, onComplete }: GameProps) {
   const [board, setBoard] = useState<number[]>([]);
   const [score, setScore] = useState(0);
-  const [left, setLeft] = useState(turns);
+  const [seconds, setSeconds] = useState(linkSeconds(0));
+  const deadline = useRef(0);
+  const [moves, setMoves] = useState(0);
   const [bestChain, setBestChain] = useState(0);
   const [message, setMessage] = useState('같은 무늬를 이어요. 대각선도 OK!');
   const [selected, setSelected] = useState<number[]>([]);
@@ -45,6 +47,29 @@ export function BubblePopGame({ bestScore, onComplete }: GameProps) {
     setSelected([]);
   };
   const { clock } = useGame(board.length > 0, reset);
+  function finish() {
+    onComplete({
+      gameId: 'bubbles',
+      score,
+      scoreUnit: '점',
+      heartsEarned: score ? 2 : 0,
+      nutritionEarned: score ? 12 : 0,
+      bonus: bestChain,
+      summaryText: '방울 잇기 ' + score + '점',
+      detail: moves + '번 연결 · 가장 긴 멜로디 ' + bestChain + '음',
+      bokjjyuReaction: '엄마가 그려 준 멜로디가 물방울처럼 톡톡! 또 듣고 싶어요.',
+    });
+  }
+  useRun(score, finish);
+  useGameFrame(board.length > 0, clock, () => {
+    const left = deadline.current - clock.now();
+    if (left <= 0) {
+      finish();
+      return;
+    }
+    const next = Math.ceil(left / 100) / 10;
+    if (next !== seconds) setSeconds(next);
+  });
   const extend = (index: number) => {
     const list = path.current;
     const last = list[list.length - 1];
@@ -81,7 +106,7 @@ export function BubblePopGame({ bestScore, onComplete }: GameProps) {
   const finishChain = () => {
     const chain = path.current;
     reset();
-    if (clock.paused || chain.length < 2) return;
+    if (clock.paused || chain.length < 2 || clock.now() >= deadline.current) return;
     const isBurst = chain.length >= 5;
     const removed = isBurst ? board.flatMap((v, i) => (v === board[chain[0]] ? [i] : [])) : chain;
     const gain = chain.length * (chain.length + 1) * 5 + (removed.length - chain.length) * 10;
@@ -89,30 +114,29 @@ export function BubblePopGame({ bestScore, onComplete }: GameProps) {
     const total = score + gain;
     if (isBurst) scannerSound.play('sparkle');
     setBestChain(best);
-    setMessage((isBurst ? '같은 무늬 모두 팡! ' : chain.length + '개 연결! ') + '+' + gain + '점');
+    setMessage((isBurst ? '같은 무늬 모두 팡! +2초 ' : chain.length + '개 연결! ') + '+' + gain + '점');
     setScore(total);
-    if (left === 1) {
-      onComplete({
-        gameId: 'bubbles',
-        score: total,
-        scoreUnit: '점',
-        heartsEarned: 2,
-        nutritionEarned: 12,
-        bonus: best,
-        summaryText: '방울 잇기 ' + total + '점',
-        detail: '가장 긴 멜로디 ' + best + '음',
-        bokjjyuReaction: '엄마가 그려 준 멜로디가 물방울처럼 톡톡! 또 듣고 싶어요.',
-      });
-      return;
-    }
-    setLeft(left - 1);
+    const time = linkSeconds(moves + 1) + (isBurst ? 2 : 0);
+    deadline.current = clock.now() + time * 1000;
+    setSeconds(Math.ceil(time * 10) / 10);
+    setMoves(moves + 1);
     setBoard(makeBoard(board, removed));
   };
   if (!board.length)
     return (
-      <StartCard icon="🫧" title="오르골 방울 잇기" onStart={() => setBoard(makeBoard())}>
+      <StartCard
+        icon="🫧"
+        title="오르골 방울 잇기"
+        onStart={() => {
+          deadline.current = clock.now() + linkSeconds(0) * 1000;
+          setBoard(makeBoard());
+        }}
+      >
         <p>같은 무늬의 이웃 방울을 두 개 이상 이어 손을 떼세요. 한 음씩 멜로디가 생겨요.</p>
-        <p>다섯 개를 이으면 같은 무늬가 모두 터져요! 기회는 12번이에요.</p>
+        <p>
+          성공할 때마다 시간이 다시 차요. 갈수록 빨라져요! 다섯 개를 이으면 같은 무늬가 모두 터지고 2초 더
+          받아요.
+        </p>
         {bestScore !== undefined && <small>최고 {bestScore}점</small>}
       </StartCard>
     );
@@ -121,7 +145,7 @@ export function BubblePopGame({ bestScore, onComplete }: GameProps) {
       <div className="minigame-hud">
         <span>{score}점</span>
         <span>최장 {bestChain}개</span>
-        <span>{left}번 남음</span>
+        <span className={seconds <= 2 ? 'low-time' : ''}>{seconds.toFixed(1)}초</span>
       </div>
       <div className="arc-mission" aria-live="polite">
         {selected.length ? selected.length + '개 연결 중' : message}

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { WEEKLY_PHOTO_ALBUM } from '../../data/weeklyPhotos';
 import { scannerSound } from '../../utils/sound';
-import { StartCard, useGame, useGameFrame, type GameProps } from './arcade';
+import { useRun, StartCard, useGame, useGameFrame, type GameProps } from './arcade';
 import { memoryRecordKey, type MiniGameBestScores } from './types';
 
 interface Card {
@@ -29,25 +29,65 @@ export function MemoryMatchGame({
   const { week, collection, clock } = useGame(deck.length > 0);
   const [flipped, setFlipped] = useState<number[]>([]);
   const [matched, setMatched] = useState<string[]>([]);
+  const [round, setRound] = useState(1);
+  const [score, setScore] = useState(0);
+  const [chances, setChances] = useState(0);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [fewest, setFewest] = useState<Record<number, number>>({});
   const [moves, setMoves] = useState(0);
   const [peek, setPeek] = useState(false);
   const closeAt = useRef(0);
   const album = WEEKLY_PHOTO_ALBUM.slice(0, week - 3);
-  const start = () => {
+  const start = (size: number, lap: number, found: string[]) => {
+    setRound(lap);
+    setPairs(size);
+    setMatched([]);
+    setMoves(0);
+    setChances(Math.max(4, size + 4 - lap));
     const cards: Card[] = shuffle(album)
-      .sort((a, b) => Number(collection.photos.includes(a.id)) - Number(collection.photos.includes(b.id)))
-      .slice(0, pairs)
+      .sort(
+        (a, b) =>
+          Number(collection.photos.includes(a.id) || found.includes(a.id)) -
+          Number(collection.photos.includes(b.id) || found.includes(b.id))
+      )
+      .slice(0, size)
       .map((photo) => ({ id: photo.id, label: photo.title, src: photo.src }));
-    for (const icon of shuffle(toys).slice(0, pairs - cards.length))
-      cards.push({ id: icon, label: icon });
+    for (const icon of shuffle(toys).slice(0, size - cards.length)) cards.push({ id: icon, label: icon });
     setDeck(shuffle([...cards, ...cards]));
     setPeek(true);
-    closeAt.current = clock.now() + (pairs === 8 ? 850 : 1600);
+    closeAt.current = clock.now() + Math.max(650, (size === 8 ? 1250 : 1600) - (lap - 1) * 100);
   };
 
-  useGameFrame(peek || flipped.length === 2, clock, () => {
+  function finish() {
+    const cleared = Object.keys(fewest).length > 0;
+    onComplete({
+      gameId: 'memory',
+      score,
+      scoreUnit: '점',
+      recordKey: 'memory-points',
+      fewestMoves: fewest,
+      photos,
+      prizes: cleared ? ['gold'] : [],
+      bonus: Math.floor(score / 120),
+      heartsEarned: cleared ? 3 : score ? 1 : 0,
+      nutritionEarned: score ? 15 : 0,
+      summaryText: '추억 짝맞추기 ' + score + '점',
+      detail: round + '판 도전 · 추억 사진 ' + photos.length + '장',
+      bokjjyuReaction: '맞춘 사진을 도감에 모아 두고두고 봐요!',
+    });
+  }
+  useRun(score, finish);
+  useGameFrame(peek || flipped.length === 2 || matched.length === pairs, clock, () => {
     if (closeAt.current && clock.now() >= closeAt.current) {
       closeAt.current = 0;
+      if (!chances) {
+        finish();
+        return;
+      }
+      if (matched.length === pairs) {
+        start(Math.min(8, pairs + 2), round + 1, photos);
+        return;
+      }
       setPeek(false);
       setFlipped([]);
     }
@@ -63,6 +103,7 @@ export function MemoryMatchGame({
     const count = moves + 1;
     setMoves(count);
     if (deck[flipped[0]].id !== deck[i].id) {
+      setChances(chances - 1);
       setFlipped([...flipped, i]);
       closeAt.current = clock.now() + 720;
       return;
@@ -71,30 +112,23 @@ export function MemoryMatchGame({
     setMatched(next);
     setFlipped([]);
     scannerSound.play('sparkle');
-    if (next.length === pairs) {
-      const photos = next.filter((id) => album.some((p) => p.id === id));
-      onComplete({
-        gameId: 'memory',
-        score: count,
-        scoreUnit: '번',
-        lowerIsBetter: true,
-        recordKey: memoryRecordKey(pairs),
-        photos,
-        prizes: ['gold'],
-        bonus: Math.max(1, pairs * 2 - count) + pairs - 3,
-        heartsEarned: 3,
-        nutritionEarned: 15,
-        summaryText: pairs + '쌍을 ' + count + '번 만에 완성!',
-        detail: '추억 사진 ' + photos.length + '장을 도감에 담았어요.',
-        bokjjyuReaction: '사진 속 우리 가족을 다 찾았어요! 액자에 담아 두고두고 봐요.',
-      });
+    const id = deck[i].id;
+    if (album.some((photo) => photo.id === id) && !photos.includes(id)) setPhotos([...photos, id]);
+    const complete = next.length === pairs;
+    setScore(score + 10 * pairs + (complete ? 100 + chances * 10 : 0));
+    if (complete) {
+      setFewest({ ...fewest, [pairs]: Math.min(count, fewest[pairs] ?? Infinity) });
+      closeAt.current = clock.now() + 650;
     }
   }
 
   if (!deck.length)
     return (
-      <StartCard icon="🃏" title="복쮸네 추억 짝맞추기" onStart={start}>
-        <p>잠깐 보여 드리는 카드를 기억했다가 똑같은 두 장을 찾아 주세요. 사진은 도감에 모여요.</p>
+      <StartCard icon="🃏" title="복쮸네 추억 짝맞추기" onStart={() => start(pairs, 1, [])}>
+        <p>
+          처음 시작할 카드 수를 골라요. 모두 맞히면 다음 판으로 이어져요. 틀릴 때마다 기회가 하나씩
+          줄어요.
+        </p>
         <div className="arc-choices">
           {[4, 6, 8].map((n) => (
             <button type="button" key={n} aria-pressed={pairs === n} onClick={() => setPairs(n)}>
@@ -103,7 +137,8 @@ export function MemoryMatchGame({
           ))}
         </div>
         <small>
-          {pairs}쌍 {bestScore !== undefined ? '최소 ' + bestScore + '번' : '첫 기록에 도전해 보세요!'}
+          최고 {bestScores['memory-points'] ?? 0}점 · {pairs}쌍{' '}
+          {bestScore !== undefined ? '최소 ' + bestScore + '번' : '첫 기록에 도전해 보세요!'}
         </small>
       </StartCard>
     );
@@ -111,16 +146,19 @@ export function MemoryMatchGame({
     <div className="minigame-stage">
       <div className="minigame-hud">
         <span>
-          찾은 짝 {matched.length}/{pairs}
+          {round}판 · {matched.length}/{pairs}쌍
         </span>
-        <span>{moves}번 시도</span>
+        <span>{score}점</span>
+        <span>기회 {chances}번</span>
       </div>
       <div className="arc-mission">
-        {peek
-          ? '위치를 기억해 주세요!'
-          : flipped.length === 2
-            ? '이 자리를 기억해 둘까요?'
-            : '사진 두 장을 골라 주세요.'}
+        {matched.length === pairs
+          ? moves + '번 만에 성공! 다음 판으로'
+          : peek
+            ? '위치를 기억해 주세요!'
+            : flipped.length === 2
+              ? '이 자리를 기억해 둘까요?'
+              : '사진 두 장을 골라 주세요.'}
       </div>
       <div
         className="match-board"

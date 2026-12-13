@@ -25,6 +25,10 @@ export interface MiniGameResult {
   detail?: string;
   photos?: string[];
   fish?: string[];
+  oceanDistance?: number;
+  maxCombo?: number;
+  playSeconds?: number;
+  fewestMoves?: Record<number, number>;
 }
 
 export type MiniGameBestScores = Partial<Record<string, number>>;

@@ -23,7 +23,14 @@ export class GameClock {
   }
 }
 
+export interface Run {
+  score: number;
+  finish: () => void;
+}
+
 interface Arcade {
+  run: React.RefObject<Run | null>;
+  setLiveScore: (score: number) => void;
   clock: GameClock;
   paused: boolean;
   setPlaying: (playing: boolean) => void;
@@ -33,6 +40,19 @@ interface Arcade {
 }
 
 export const ArcadeContext = createContext<Arcade | null>(null);
+
+// Keep only the latest round's callback. The pause sheet banks the same
+// score and prizes as a natural end, without saving on every render.
+export function useRun(score: number, finish: () => void) {
+  const { run, setLiveScore } = useContext(ArcadeContext)!;
+  useLayoutEffect(() => {
+    run.current = { score, finish };
+    return () => {
+      run.current = null;
+    };
+  });
+  useLayoutEffect(() => setLiveScore(score), [score, setLiveScore]);
+}
 
 export function useGame(playing: boolean, cancelInput?: () => void) {
   const arcade = useContext(ArcadeContext)!;

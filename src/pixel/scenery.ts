@@ -442,10 +442,10 @@ export function drawScenery(ctx: Ctx, week: number, t: number, active: boolean, 
   if (paper?.shelf === 'paper') {
     ctx.save();
     ctx.globalAlpha = 0.23;
-    drawPaper(ctx, paper, 0, 42, 160, 64);
+    drawPaper(ctx, paper, 0, 42, 160, 64,t);
     ctx.restore();
-    drawPaper(ctx, paper, 0, 4, 160, 38);
-    for (const x of [0, 143]) drawPaper(ctx, paper, x, 42, 17, 64);
+    drawPaper(ctx, paper, 0, 4, 160, 38,t);
+    for (const x of [0, 143]) drawPaper(ctx, paper, x, 42, 17, 64,t);
     for (const x of [16, 142]) {
       r(x, 42, 2, 64, '#63403e88');
       r(x, 42, 1, 64, '#ffffff8a');

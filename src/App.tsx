@@ -48,14 +48,7 @@ const WeeklyGiftModal = lazy(() => import('./components/WeeklyGiftModal').then(m
 const CollectionModal = lazy(() => import('./components/CollectionModal').then(module => ({ default: module.CollectionModal })));
 const MiniGameHubModal = lazy(() => import('./components/games/MiniGameHubModal').then(module => ({ default: module.MiniGameHubModal })));
 
-const LS_EDD_KEY = 'bokjjyu_edd_iso_v1';
-const LS_SOUND_KEY = 'bokjjyu_sound_enabled_v1';
-const LS_LAST_WEEK_KEY = 'bokjjyu_last_seen_week_v1';
-const LS_HEARTS_KEY = 'bokjjyu_bond_hearts_v1';
-const LS_NUTRITION_KEY = 'bokjjyu_nutrition_daily_v1';
-const LS_GAME_BEST_KEY = 'bokjjyu_minigame_best_v1';
-const LS_TALK_HISTORY_KEY = 'bokjjyu_talk_history_v1';
-const LS_TALK_MEMORY_KEY = 'bokjjyu_talk_memories_v1';
+import { LS_EDD_KEY, LS_SOUND_KEY, LS_LAST_WEEK_KEY, LS_HEARTS_KEY, LS_NUTRITION_KEY, LS_GAME_BEST_KEY, LS_TALK_HISTORY_KEY, LS_TALK_MEMORY_KEY, UNDO_KEY } from './data/backup';
 
 function getNowStamp(): string {
   const d = new Date();
@@ -1117,6 +1110,7 @@ export const App: React.FC = () => {
       <SettingsModal
         open={settingsOpen}
         status={status}
+        progress={{ edd:eddIso, sound:soundEnabled, lastWeek:status.unlockedMaxWeek, hearts:bondHearts, nutrition:{date:today,value:nutrition}, collection, scores:gameBestScores, talk:{history:talkHistory,memories:talkMemories} }}
         talkTurnCount={Math.floor(talkHistory.length / 2)}
         talkMemories={talkMemories}
         onClearTalkMemory={() => {
@@ -1127,6 +1121,8 @@ export const App: React.FC = () => {
           try {
             localStorage.removeItem(LS_TALK_HISTORY_KEY);
             localStorage.removeItem(LS_TALK_MEMORY_KEY);
+            const undo = localStorage.getItem(UNDO_KEY);
+            if(undo && JSON.parse(undo).data?.talk) localStorage.removeItem(UNDO_KEY);
           } catch {
             // ignore
           }
@@ -1165,7 +1161,7 @@ export const App: React.FC = () => {
           onShop={openCloset}
         />
       </Suspense>}
-      {closetOpen && <Suspense fallback={<div className="modal-backdrop" role="status"><button className="primary-btn" onClick={() => setClosetOpen(false)}>옷장 준비 중 · 닫기</button></div>}><CollectionModal collection={collection} week={weekData} unlockedWeek={status.unlockedMaxWeek} onChange={saveCollection}
+      {closetOpen && <Suspense fallback={<div className="modal-backdrop" role="status"><button className="primary-btn" onClick={() => setClosetOpen(false)}>옷장 준비 중 · 닫기</button></div>}><CollectionModal collection={collection} scores={gameBestScores} week={weekData} unlockedWeek={status.unlockedMaxWeek} onChange={saveCollection}
         onClose={() => setClosetOpen(false)} onGame={openGames}
         onPlay={id => {
           setPendingReaction(null);

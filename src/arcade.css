@@ -114,6 +114,39 @@ canvas:focus-visible {
   background: #ffedc8;
   gap: 7px;
 }
+.arc-title {
+  margin-right: auto;
+  min-width: 0;
+}
+.arc-title small {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #805438;
+}
+.arc-title .breaking-best {
+  color: #09644b;
+}
+.arcade-backdrop .bank-score {
+  width: 100%;
+  background: #ffdf87;
+}
+.pause-screen .arc-intro {
+  max-width: 340px;
+  width: 100%;
+  gap: 9px;
+  padding: 12px;
+  margin: auto;
+}
+@media (max-height: 450px) {
+  .pause-screen .arc-intro > svg {
+    display: none;
+  }
+  .pause-screen .arc-intro {
+    gap: 6px;
+    padding: 6px;
+  }
+}
 .arcade-backdrop h3 {
   margin-right: auto;
   font-size: 16px;
@@ -987,4 +1020,122 @@ canvas:focus-visible {
   .brand-block {
     gap: 3px;
   }
+}
+
+.minigame-hud .low-time {
+  color: #a72240;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.closet .rank-badge {
+  display: inline-block;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 10px;
+  line-height: 1.3;
+  font-weight: 800;
+  background: #eee6db;
+  color: #655348;
+  vertical-align: middle;
+}
+.closet [data-rank='고급'] {
+  background: #caefce;
+  color: #265d41;
+}
+.closet [data-rank='희귀'] {
+  background: #cfebff;
+  color: #225588;
+}
+.closet [data-rank='영웅'] {
+  background: #edddff;
+  color: #633998;
+}
+.closet [data-rank='전설'] {
+  background: linear-gradient(120deg, #ffd268, #fff1ab, #ffbd54);
+  color: #713907;
+  box-shadow: 0 0 0 1px #d79623;
+}
+.shop-tile[data-future='true'] .collect-icon {
+  filter: saturate(0.45);
+  opacity: 0.72;
+}
+.closet .shop-feature {
+  width: 100%;
+  margin: 0 0 10px;
+  background: linear-gradient(105deg, #ecffdf, #fff4c2);
+  padding: 6px;
+  min-height: 40px;
+  font-size: 12px;
+  border: 1px solid #b0a06d;
+}
+.shop-feature span {
+  color: #2a6948;
+  margin-right: 6px;
+}
+.closet .try-box strong {
+  font-size: 14px;
+}
+.closet .try-box button:disabled {
+  color: #634a31;
+  background: #e3d7be;
+}
+.closet .shop-tile span {
+  word-break: keep-all;
+}
+.room-couple-frame:not(.frame-wood) .room-frame-pin {
+  box-shadow: 0 0 5px 2px #ffeb99;
+}
+.settings-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.settings-body > * {
+  flex-shrink: 0;
+}
+.transfer-box {
+  padding: 14px;
+  border: 2px solid var(--wood-light);
+  border-radius: 14px;
+  background: var(--card);
+  font-size: 14px;
+  word-break: keep-all;
+}
+.transfer-box p {
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 7px 0 10px;
+}
+.transfer-box label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  font-weight: 700;
+}
+.transfer-box input[type='checkbox'] {
+  width: 19px;
+  height: 19px;
+  accent-color: #40785c;
+}
+.transfer-box .settings-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 9px 0 0;
+}
+.transfer-box button,
+.transfer-toggle {
+  min-height: 44px;
+  padding: 7px 4px;
+  font-size: 13px;
+}
+.restore-preview {
+  border-top: 2px dashed var(--wood-light);
+  margin-top: 15px;
+  padding-top: 13px;
+}
+.transfer-box [role='alert'] {
+  color: #9d3040;
 }

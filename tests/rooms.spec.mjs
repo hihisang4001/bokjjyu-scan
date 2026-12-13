@@ -204,15 +204,15 @@ test('old scores unlock clothes and a previous suit can be worn without changing
 test('buy once, preview, unequip, restore room and play with collectible', async ({ page }, info) => {
   await home(page, {
     week: 6,
-    data: { [save]: { coins: 36 }, bokjjyu_bond_hearts_v1: 2, bokjjyu_talk_memories_v1: ['기억 보존'] },
+    data: { [save]: { coins: 153 }, bokjjyu_bond_hearts_v1: 2, bokjjyu_talk_memories_v1: ['기억 보존'] },
   });
   await page.locator('.room-tools button').last().tap();
   await page.locator('[data-item="berry"]').tap();
-  await button(page, '18코인으로 구매').tap();
+  await button(page, '50코인으로 구매').tap();
   await button(page, '기본으로').tap();
   await button(page, '입기').tap();
   await button(page, '가구').tap();
-  await button(page, '15코인으로 구매').tap();
+  await button(page, '100코인으로 구매').tap();
   await capture(page, info, 'piano');
   await button(page, '같이 놀기').tap();
   await expect(page.locator('.bokjjyu-bubble-text')).toContainText('작은 연주');
@@ -231,7 +231,7 @@ test('buy once, preview, unequip, restore room and play with collectible', async
   await page.locator('.room-tools button').last().tap();
   await button(page, '가구').tap();
   await page.locator('[data-item="bed"]').tap();
-  await expect(page.locator('.try-box')).toContainText('19코인이 더 필요');
+  await expect(page.locator('.try-box')).toContainText('117코인이 더 필요');
   await expect(page.locator('.try-box')).not.toContainText('구매');
   await button(page, '내 방 보기').tap();
   expect((await stored(page)).coins).toBe(3);

@@ -4,7 +4,8 @@ import { brush, INK, IVORY, SUN } from '../../pixel/brush';
 import { drawDoll } from '../../pixel/collectionArt';
 import { scannerSound } from '../../utils/sound';
 import { clamp } from './fruitBoard';
-import { PlayButton, StartCard, useGame, useGameFrame, type GameProps } from './arcade';
+import { ramp } from './difficulty';
+import { useRun, PlayButton, StartCard, useGame, useGameFrame, type GameProps } from './arcade';
 
 const W = 180,
   H = 158;
@@ -16,11 +17,12 @@ export function ClawGame({ onComplete, bestScore }: GameProps) {
   const [left, setLeft] = useState(3);
   const [message, setMessage] = useState('손가락으로 집게를 옮겨요');
   const [moving, setMoving] = useState(false);
-  const [caught, setCaught] = useState<string[]>([]);
+  const [score, setScore] = useState(0);
   const machine = useRef({
     x: 90,
     at: -1,
     tries: 3,
+    attempts: 0,
     score: 0,
     picked: -1,
     evaluated: false,
@@ -30,6 +32,28 @@ export function ClawGame({ onComplete, bestScore }: GameProps) {
     done: false,
   });
 
+  function finish() {
+    const s = machine.current;
+    if (s.done) return;
+    s.done = true;
+    onComplete({
+      gameId: 'claw',
+      score: s.score,
+      scoreUnit: '점',
+      heartsEarned: 2,
+      nutritionEarned: 10,
+      prizes: s.prizes,
+      bonus: s.prizes.length * 2,
+      summaryText: '인형 ' + s.prizes.length + '개 · ' + s.score + '점',
+      detail: s.prizes.length
+        ? [...new Set(s.prizes)].map((id) => DOLLS.find((d) => d.id === id)!.name).join(' · ')
+        : '다음엔 빛나는 인형을 노려 봐요.',
+      bokjjyuReaction: s.prizes.length
+        ? '새 친구가 생겼어요! 인형 도감에서 골라 방에 놓아 주세요.'
+        : '집게가 살짝 비껴갔어요. 저랑 한 번 더 해 봐요!',
+    });
+  }
+  useRun(score, finish);
   function drop() {
     const s = machine.current;
     if (clock.paused || s.at >= 0 || !s.tries || s.done) return;
@@ -46,24 +70,24 @@ export function ClawGame({ onComplete, bestScore }: GameProps) {
     if (!ctx || s.done) return;
     const { rect, box, oval, gleam } = brush(ctx);
     const elapsed = s.at < 0 ? 0 : (clock.now() - s.at) / 1000;
-    const speed = 18 + (3 - s.tries) * 4;
+    const speed = 18 + 30 * ramp(s.attempts, 8);
     s.belt = (s.belt + dt * speed) % 204;
     const position = (i: number) => ((i * 34 + s.belt + 34) % 204) - 12;
     const carried = elapsed >= 0.66;
     if (carried && !s.evaluated) {
       s.evaluated = true;
-      s.tries--;
-      setLeft(s.tries);
+      s.attempts++;
       const i = s.toys.findIndex((_, i) => Math.abs(position(i) - s.x) <= 10);
       s.picked = i;
       if (i >= 0) {
         const exact = Math.abs(position(i) - s.x) <= 4;
         s.score += exact ? 150 : 100;
         s.prizes.push(s.toys[i].id);
-        setCaught([...s.prizes]);
+        setScore(s.score);
         setMessage(s.toys[i].name + (exact ? ' 정중앙! +150' : ' 잡았다! +100'));
         scannerSound.play('sparkle');
       } else {
+        setLeft(--s.tries);
         setMessage('아깝다! 인형이 오기 조금 전에 눌러요.');
         scannerSound.play('click');
       }
@@ -111,23 +135,7 @@ export function ClawGame({ onComplete, bestScore }: GameProps) {
       s.picked = -1;
       setMoving(false);
       if (!s.tries) {
-        s.done = true;
-        onComplete({
-          gameId: 'claw',
-          score: s.score,
-          scoreUnit: '점',
-          heartsEarned: 2,
-          nutritionEarned: 10,
-          prizes: s.prizes,
-          bonus: s.prizes.length * 2,
-          summaryText: '인형 ' + s.prizes.length + '개 · ' + s.score + '점',
-          detail: s.prizes.length
-            ? s.prizes.map((id) => DOLLS.find((d) => d.id === id)!.name).join(' · ')
-            : '다음엔 빛나는 인형을 노려 봐요.',
-          bokjjyuReaction: s.prizes.length
-            ? '새 친구가 생겼어요! 인형 도감에서 골라 방에 놓아 주세요.'
-            : '집게가 살짝 비껴갔어요. 저랑 한 번 더 해 봐요!',
-        });
+        finish();
       }
     }
   });
@@ -152,7 +160,10 @@ export function ClawGame({ onComplete, bestScore }: GameProps) {
         }}
       >
         <p>집게를 좌우로 옮기고 인형이 오기 살짝 전에 내려요. 반짝이는 인형은 아직 없는 친구예요.</p>
-        <p>한 판에 세 번! 중복 인형은 하나에 4코인을 더 받아요.</p>
+        <p>
+          성공하면 계속! 벨트가 점점 빨라져요. 세 번 놓치면 끝나요. 중복 인형도 보상 한도 안에서 코인으로
+          바뀌어요.
+        </p>
         <small>
           모은 인형 {DOLLS.filter((d) => collection.owned.includes(d.id)).length}/{DOLLS.length}
           {bestScore !== undefined && ' · 최고 ' + bestScore + '점'}
@@ -162,8 +173,9 @@ export function ClawGame({ onComplete, bestScore }: GameProps) {
   return (
     <div className="minigame-stage claw-stage">
       <div className="minigame-hud">
-        <span>남은 기회 {left}번</span>
-        <span>인형 {caught.length}개</span>
+        <span>기회 {'♥'.repeat(left)}</span>
+        <span>인형 {machine.current.prizes.length}개</span>
+        <span>{score}점</span>
       </div>
       <div className="arc-mission" aria-live="polite">
         {message}

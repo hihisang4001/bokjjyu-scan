@@ -1,3 +1,4 @@
+import { brush } from './brush';
 import type { Outfit } from '../data/playroom';
 import { drawCostumeHat, drawShirt } from './costume';
 import type { DoodleScene, StageId } from '../types';
@@ -403,6 +404,21 @@ export function drawHiResBaby(
     ctx.translate(rx, ry);
   }
 
+  if(outfit?.effect){
+    const {oval,gleam,rect}=brush(ctx);
+    const color=outfit.trim;
+    if(outfit.effect==='wings'){
+      for(const dir of [-1,1]){
+        oval(16+dir*13,19,6,5,color); oval(16+dir*12,26,5,3,color);
+        oval(16+dir*14,19,4,3,'#ffffffbd');gleam(16+dir*17,24,'#ffefac',1);
+      }
+    }else if(outfit.effect==='tail'){
+      oval(30,30,5,3,color);oval(33,26,2,4,outfit.fabric);oval(35,31,3,2,outfit.fabric);
+    }else{
+      gleam(-1,14,'#fff5b0',2);gleam(32,7,color,2);
+      rect(32,25,2,2,'#ffeb8e');rect(2,5,1,1,'#fff6d2');
+    }
+  }
   // ===== 1) 꿀잠 자는 복쮸 (중·후기 낮잠 변형 등) =====
   if (pose === 'sleep') {
     const sy = g.torsoExtraH + g.legExtraH;

@@ -30,6 +30,7 @@ export interface Outfit {
   trim: string;
   pattern: Pattern;
   shoes?: boolean;
+  effect?: 'wings' | 'tail' | 'sparkles';
 }
 
 export function suit(name: string, hat: Hat, fabric: string, trim: string, pattern: Pattern): Outfit {

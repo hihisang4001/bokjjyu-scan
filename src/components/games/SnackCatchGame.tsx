@@ -1,4 +1,5 @@
-import { useGame } from './arcade';
+import { ramp } from './difficulty';
+import { useRun, useGame } from './arcade';
 import React, { useEffect, useRef, useState } from 'react';
 import type { StageId } from '../../types';
 import { drawHiResBaby } from '../../pixel/babyHiRes';
@@ -41,7 +42,7 @@ interface CatchPop {
 
 const GW = 160;
 const GH = 156;
-const DURATION_SEC = 30;
+const MAX_LIVES = 4;
 const ORDERS = [
   { name: '딸기 우유', needs: ['strawberry', 'milk'] },
   { name: '귤 주스', needs: ['tangerine', 'water'] },
@@ -81,7 +82,8 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({ stage, bestScore
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [phase, setPhase] = useState<'ready' | 'playing' | 'done'>('ready');
   const [score, setScore] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(DURATION_SEC);
+  const [lives, setLives] = useState(MAX_LIVES);
+  const [misses, setMisses] = useState(0);
   const [recipe, setRecipe] = useState({ cups: 0, step: 0 });
   const order = ORDERS[recipe.cups % ORDERS.length];
   const [caughtCount, setCaughtCount] = useState(0);
@@ -96,6 +98,8 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({ stage, bestScore
     items: [] as FallingItem[],
     pops: [] as CatchPop[],
     nextId: 1,
+    lives: MAX_LIVES,
+    misses: 0,
     lastSpawn: 0,
     score: 0,
     caught: 0,
@@ -104,6 +108,29 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({ stage, bestScore
     startTime: 0,
   });
 
+  function finish() {
+    const st = stateRef.current;
+    const finalScore = st.score;
+    const nutritionEarned = Math.min(40, Math.max(15, Math.round(finalScore / 5)));
+    const res: MiniGameResult = {
+      gameId: 'catch',
+      score: finalScore,
+      bonus: st.cups * 2,
+      detail: '주스 ' + st.cups + '잔 완성 · 간식 ' + st.caught + '개',
+      scoreUnit: '점',
+      heartsEarned: 3,
+      nutritionEarned,
+      summaryText: `간식 ${st.caught}개 냠냠 · ${finalScore}점!`,
+      bokjjyuReaction:
+        finalScore >= 120
+          ? '우와 엄마 최고예요!! 맛있는 간식 왕창 받아먹어서 배가 든든해요!'
+          : '냠냠~ 엄마가 간식 챙겨 주셔서 힘이 불끈불끈 솟아나요!',
+    };
+
+    setPhase('done');
+    onComplete(res);
+  }
+  useRun(score, finish);
   const startGame = () => {
     const now = clock.now();
     stateRef.current = {
@@ -115,6 +142,8 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({ stage, bestScore
       items: [],
       pops: [],
       nextId: 1,
+      lives: MAX_LIVES,
+      misses: 0,
       lastSpawn: now,
       score: 0,
       caught: 0,
@@ -124,7 +153,8 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({ stage, bestScore
     };
     setScore(0);
     setCaughtCount(0);
-    setTimeLeft(DURATION_SEC);
+    setLives(MAX_LIVES);
+    setMisses(0);
 
     setPhase('playing');
     scannerSound.play('unlock');
@@ -177,44 +207,18 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({ stage, bestScore
 
       if (phase === 'playing') {
         const elapsed = (now - st.startTime) / 1000;
-        const remain = Math.max(0, DURATION_SEC - elapsed);
-        setTimeLeft(Math.ceil(remain));
-
-        if (remain <= 0) {
-          const finalScore = st.score;
-          const nutritionEarned = Math.min(40, Math.max(15, Math.round(finalScore / 5)));
-          const res: MiniGameResult = {
-            gameId: 'catch',
-            score: finalScore,
-            bonus: st.cups * 2,
-            detail: '주스 ' + st.cups + '잔 완성 · 한 잔에 2코인',
-            scoreUnit: '점',
-            heartsEarned: 3,
-            nutritionEarned,
-            summaryText: `간식 ${st.caught}개 냠냠 · ${finalScore}점!`,
-            bokjjyuReaction:
-              finalScore >= 120
-                ? '우와 엄마 최고예요!! 맛있는 간식 왕창 받아먹어서 배가 든든해요!'
-                : '냠냠~ 엄마가 간식 챙겨 주셔서 힘이 불끈불끈 솟아나요!',
-          };
-
-          setPhase('done');
-          onComplete(res);
-          return;
-        }
-
-        // 복쮸 부드럽게 손가락 위치로 이동
+        const intensity = ramp(elapsed, 60);
         const dx = st.targetX - st.babyX;
         if (Math.abs(dx) > 0.6) {
           st.babyX += dx * Math.min(1, dt * 14);
           st.facingLeft = dx < 0;
         }
 
-        // 아이템 스폰 (0.68초 간격, 후반부에 살짝 신나게 빨라짐)
-        const spawnGap = Math.max(460, 720 - elapsed * 10);
+        // 플레이 시간이 길어질수록 간격을 줄인다.
+        const spawnGap = 740 - 370 * intensity;
         if (now - st.lastSpawn > spawnGap) {
           st.lastSpawn = now;
-          const isCloud = Math.random() < 0.17;
+          const isCloud = Math.random() < 0.13 + 0.12 * intensity;
           let kind: FallingItem['kind'] = 'strawberry';
           let points = 10;
           if (isCloud) {
@@ -240,7 +244,7 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({ stage, bestScore
             id: st.nextId++,
             x: 10 + Math.floor(Math.random() * (GW - 28)),
             y: -10,
-            vy: (isCloud ? 46 : 42 + Math.random() * 20) + elapsed * 0.7,
+            vy: (kind === 'cloud' ? 46 : 42 + Math.random() * 16) + 78 * intensity,
             kind,
             points,
           });
@@ -257,7 +261,11 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({ stage, bestScore
 
           if (hitX && hitY) {
             if (item.kind === 'cloud') {
-              st.score = Math.max(0, st.score - 10);
+              setLives(--st.lives);
+              if (!st.lives) {
+                finish();
+                return;
+              }
               st.oopsUntil = now + 520;
               st.pops.push({ x: babyCx, y: GH - 56, kind: 'oops', bornAt: now });
               scannerSound.play('alert');
@@ -271,6 +279,8 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({ stage, bestScore
                   st.score += 60;
                   st.step = 0;
                   st.cups++;
+                  st.lives = Math.min(MAX_LIVES, st.lives + 1);
+                  setLives(st.lives);
                   scannerSound.play('milestone');
                 }
                 setRecipe({ cups: st.cups, step: st.step });
@@ -291,6 +301,17 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({ stage, bestScore
 
           if (item.y < GH + 8) {
             nextItems.push(item);
+          } else if (item.kind !== 'cloud') {
+            if (++st.misses === 3) {
+              st.misses = 0;
+              setLives(--st.lives);
+              scannerSound.play('alert');
+              if (!st.lives) {
+                finish();
+                return;
+              }
+            }
+            setMisses(st.misses);
           }
         }
         st.items = nextItems;
@@ -376,8 +397,10 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({ stage, bestScore
         <span>
           🍓 {score}점 ({caughtCount}개)
         </span>
-        <span>⏱️ {timeLeft}초</span>
-        {bestScore !== undefined && <span>🏆 최고 {bestScore}점</span>}
+        <span>
+          {'♥'.repeat(lives)} · 놓침 {misses}/3
+        </span>
+        {phase === 'ready' && bestScore !== undefined && <span>🏆 최고 {bestScore}점</span>}
       </div>
 
       {phase === 'playing' && (
@@ -412,7 +435,7 @@ export const SnackCatchGame: React.FC<SnackCatchGameProps> = ({ stage, bestScore
             <p>
               좌우로 밀어 금빛 재료를 순서대로 받아요.
               <br />
-              주스 한 잔에 60점! 초록 구름은 피해요.
+              간식 세 개를 놓치거나 구름을 받으면 하트가 줄어요. 주스 한 잔에 60점과 하트 하나!
             </p>
             <button type="button" className="primary-btn" onClick={startGame}>
               게임 시작!

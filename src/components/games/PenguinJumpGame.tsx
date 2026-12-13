@@ -1,5 +1,5 @@
 import { findItem } from '../../data/collection';
-import { useGame } from './arcade';
+import { useGame, useRun } from './arcade';
 import React, { useEffect, useRef, useState } from 'react';
 import type { StageId } from '../../types';
 import { drawHiResBaby } from '../../pixel/babyHiRes';
@@ -74,6 +74,31 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({ stage, bestDis
     nextSpawnDist: 38,
     scrollX: 0,
   });
+
+  function finish() {
+    const st = stRef.current;
+    const distM = Math.floor(st.distance);
+    const totalScore = distM + st.bonus;
+    const nutritionEarned = Math.min(30, Math.max(10, Math.round(totalScore / 15)));
+    const res: MiniGameResult = {
+      gameId: 'runner',
+      score: distM,
+      bonus: Math.floor(st.bonus / 30) + st.trips * 2,
+      detail: '스테이지 ' + (Math.floor(distM / 120) + 1) + ' · 하트 길 ' + st.trips + '회',
+      scoreUnit: 'm',
+      heartsEarned: distM >= 120 ? 3 : 2,
+      nutritionEarned,
+      summaryText: `${distM}m 돌파! (간식 보너스 +${st.bonus})`,
+      bokjjyuReaction:
+        distM >= 200
+          ? `우와!! ${distM}m나 신나게 달렸어요! 엄마 점프 타이밍 진짜 프로예요!`
+          : `깡총깡총 ${distM}m 대모험 완료! 저랑 같이 뛰어 주셔서 너무 재밌었어요 엄마!`,
+    };
+
+    setPhase('done');
+    onComplete(res);
+  }
+  useRun(distance, finish);
 
   const startGame = () => {
     stRef.current = {
@@ -339,26 +364,7 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({ stage, bestDis
             scannerSound.play('alert');
 
             if (st.lives <= 0) {
-              const distM = Math.floor(st.distance);
-              const totalScore = distM + st.bonus;
-              const nutritionEarned = Math.min(30, Math.max(10, Math.round(totalScore / 15)));
-              const res: MiniGameResult = {
-                gameId: 'runner',
-                score: distM,
-                bonus: Math.floor(st.bonus / 30) + st.trips * 2,
-                detail: '스테이지 ' + (Math.floor(distM / 120) + 1) + ' · 하트 길 ' + st.trips + '회',
-                scoreUnit: 'm',
-                heartsEarned: distM >= 120 ? 3 : 2,
-                nutritionEarned,
-                summaryText: `${distM}m 돌파! (간식 보너스 +${st.bonus})`,
-                bokjjyuReaction:
-                  distM >= 200
-                    ? `우와!! ${distM}m나 신나게 달렸어요! 엄마 점프 타이밍 진짜 프로예요!`
-                    : `깡총깡총 ${distM}m 대모험 완료! 저랑 같이 뛰어 주셔서 너무 재밌었어요 엄마!`,
-              };
-
-              setPhase('done');
-              onComplete(res);
+              finish();
             }
           }
           return ob.x + ob.w > -10;
@@ -458,7 +464,7 @@ export const PenguinJumpGame: React.FC<PenguinJumpGameProps> = ({ stage, bestDis
           {'❤️'.repeat(Math.max(0, lives))}
           {'🤍'.repeat(Math.max(0, 3 - lives))}
         </span>
-        {bestDistance !== undefined && <span>🏆 최고 {bestDistance}m</span>}
+        {phase === 'ready' && bestDistance !== undefined && <span>🏆 최고 {bestDistance}m</span>}
       </div>
 
       {phase === 'playing' && <div className="arc-mission">{trail}</div>}

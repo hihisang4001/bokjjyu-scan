@@ -41,12 +41,20 @@ async function stroke(page, points) {
   }
 }
 
+async function bank(page) {
+  await button(page, '일시정지').tap();
+  await button(page, '기록 저장하고 마치기').tap();
+}
+
 async function result(page, id, info, record = true) {
   await expect(page.locator('.arc-result')).toBeVisible();
   if (record) {
     await expect(page.locator('.arc-ribbon')).toContainText('새 기록');
     expect((await stored(page, scores))[id]).toBeGreaterThan(0);
-    expect((await stored(page)).coins).toBeGreaterThanOrEqual(8);
+    const earned = (await stored(page)).coins;
+    expect(earned).toBeGreaterThanOrEqual(2);
+    expect(earned).toBeLessThanOrEqual(25);
+    await expect(page.locator('.arc-prizes')).toContainText('코인 +' + earned);
   }
   const current = await stored(page);
   await page.clock.runFor(600);
@@ -101,8 +109,10 @@ test('playing clock stops in background, manual pause and replay do not duplicat
   await page.clock.fastForward(12000);
   await button(page, '계속하기').tap();
   await page.clock.runFor(1000);
-  await expect(page.locator('.minigame-hud')).toContainText('25초');
-  await page.clock.fastForward(25000);
+  await page.clock.fastForward(30000);
+  await page.clock.runFor(700);
+  await expect(page.locator('.minigame-hud')).toContainText('놓침');
+  await bank(page);
   await result(page, 'catch', info);
   const data = await stored(page);
   await button(page, '한 번 더').tap();
@@ -116,14 +126,19 @@ test('playing clock stops in background, manual pause and replay do not duplicat
 test('plush crane uses drop position; won toy appears in room', async ({ page }, info) => {
   await play(page, 'claw');
   const canvas = await page.locator('.claw-stage canvas').boundingBox();
-  for (let i = 0; i < 3; i++) {
+  let shift = 0;
+  const speed = (n) => 18 + 30 * (1 - Math.exp(-n / 8));
+  for (let i = 0; i < 4; i++) {
     // Aim at a toy in the middle of the conveyor, allowing for the descent time.
-    const shift = [0, 2.1 * 18, 2.1 * (18 + 22)][i];
-    const target = ((shift + 0.7 * (18 + i * 4) + 22) % 34) + 68;
+
+    const target = ((shift + 0.67 * speed(i) + 22) % 34) + 68;
     await page.touchscreen.tap(canvas.x + (target / 180) * canvas.width, canvas.y + 50);
     await button(page, '집게 내리기').tap();
     await page.clock.runFor(2100);
+    shift += 0.67 * speed(i) + 1.43 * speed(i + 1);
   }
+  await expect(page.locator('.minigame-hud')).toContainText('인형 4개');
+  await bank(page);
   await result(page, 'claw', info);
   const toys = (await stored(page)).owned.filter((id) => id !== 'dollmaker');
   expect(toys.length).toBeGreaterThan(0);
@@ -182,12 +197,14 @@ test('tower perfect streak and miniature', async ({ page }, info) => {
   expect((await stored(page)).owned).toContain('cottage');
 });
 
-test('a continuous stroke makes a chain and refills the board for 12 turns', async ({ page }, info) => {
+test('a continuous stroke makes a chain and refills the board beyond 12 turns until time runs out', async ({
+  page,
+}, info) => {
   await page.addInitScript(() => {
     Math.random = () => 0.01;
   });
   await play(page, 'bubbles');
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 13; i++) {
     const board = await page.locator('.link-board').boundingBox();
     const y = board.y + board.height / 12;
     const steps = i ? 4 : 1;
@@ -197,6 +214,8 @@ test('a continuous stroke makes a chain and refills the board for 12 turns', asy
     );
     if (!i) await expect(page.locator('.arc-mission')).toContainText('모두 팡');
   }
+  await expect(page.locator('.minigame-hud')).toContainText('초');
+  await page.clock.fastForward(13000);
   await result(page, 'bubbles', info);
   expect((await stored(page)).owned).toContain('sky');
 });
@@ -216,7 +235,11 @@ test('pairs finish the album, smaller score is retained and photos persist', asy
     expect(pair).toHaveLength(2);
     for (const card of pair) await page.touchscreen.tap(card.x, card.y);
   }
-  await result(page, 'memory', info);
+  await page.clock.runFor(720);
+  await expect(page.locator('.minigame-hud')).toContainText('2판 · 0/8쌍');
+  await expect(page.locator('.match-board button')).toHaveCount(16);
+  await bank(page);
+  await result(page, 'memory-points', info);
   const data = await stored(page);
   expect(data.owned).toContain('gold');
   expect(data.photos).toHaveLength(6);
@@ -242,9 +265,9 @@ test('rhythm one-hand melody and a long note', async ({ page }, info) => {
   expect((await stored(page)).owned).toContain('star');
 });
 
-test('cook three different recipes, use a board gesture and collect the cart', async ({ page }, info) => {
+test('cook four different recipes, use a board gesture and collect the cart', async ({ page }, info) => {
   await play(page, 'cafe');
-  for (let order = 0; order < 3; order++) {
+  for (let order = 0; order < 4; order++) {
     while (await page.locator('.dish-order').isVisible()) {
       const name = (await page.locator('.dish-order .order-next').innerText()).split(' ').pop();
       await page.locator('.pantry button').filter({ hasText: name }).tap();
@@ -256,7 +279,7 @@ test('cook three different recipes, use a board gesture and collect the cart', a
     );
     await expect(page.locator('.cafe-stage .arc-btn')).toContainText('1/');
     await page.clock.runFor(160);
-    for (let i = 1; i < 3 + order; i++) await page.locator('.cafe-stage .arc-btn').tap();
+    for (let i = 1; i < 3 + Math.min(2, order); i++) await page.locator('.cafe-stage .arc-btn').tap();
     await expect(page.locator('.cafe-stage .arc-btn')).toContainText('한 번 젓기');
     await stroke(
       page,
@@ -268,18 +291,20 @@ test('cook three different recipes, use a board gesture and collect the cart', a
     const stir = page.locator('.cafe-stage .arc-btn');
     await page.clock.runFor(160);
     await expect(stir).toContainText('4/');
-    for (let i = 4; i < 6 + order; i++) await stir.tap();
+    for (let i = 4; i < 6 + Math.min(2, order); i++) await stir.tap();
     await page.clock.runFor(440);
     if (!order) await capture(page, info, 'cafe-playing');
     await button(page, '지금 완성하기').tap();
   }
+  await expect(page.locator('.minigame-hud')).toContainText('5번');
+  await page.clock.fastForward(40000);
   await result(page, 'cafe', info);
   const prizes = (await stored(page)).owned;
   expect(prizes).toContain('cart');
   expect(prizes).toContain('chef');
 });
 
-test('swim through all three zones to earn six fish and the aquarium', async ({ page }, info) => {
+test('swim beyond 240 m to earn six fish and the aquarium', async ({ page }, info) => {
   test.setTimeout(240000);
   // Center the reefs. A short touch every 20 frames keeps the swimmer near the middle.
   await page.addInitScript(() => {
@@ -293,8 +318,12 @@ test('swim through all three zones to earn six fish and the aquarium', async ({ 
     await page.clock.runFor(320);
     if (i === 47 || i === 84) await capture(page, info, 'reef-' + i);
   }
+  const distance = parseInt(await page.locator('.minigame-hud span').first().innerText());
+  expect(distance).toBeGreaterThan(240);
+  await expect(page.locator('.arc-mission')).toContainText('4구역');
+  await bank(page);
   await result(page, 'ocean', info);
-  await expect(page.locator('.arc-result')).toContainText('세 구역 탐험 완료');
+  expect((await stored(page, scores))['ocean-distance']).toBe(distance);
   const prizes = await stored(page);
   expect(prizes.owned).toContain('tank');
   expect(prizes.fish).toHaveLength(6);
@@ -367,4 +396,63 @@ test('rhythm sustain requires one continuous press; a new touch cannot rescue a 
   await page.mouse.up();
   await page.clock.fastForward(15000);
   await expect(page.locator('.arc-result')).toContainText('길게 누르기 0번 성공');
+});
+
+test('rhythm carries the score into a faster second lap', async ({ page }, info) => {
+  await play(page, 'rhythm');
+  const notes = [0, 2, 3, 2, 5, 4, 3, 2, 1, 0, 2, 4, 3, 2, 1, 0, 3, 4, 5, 7, 5, 4, 2, 0];
+  for (const [i, n] of notes.entries()) {
+    await page.clock.fastForward(i ? 550 : 1618);
+    await page.locator('.lane-' + (n % 3)).tap();
+  }
+  await page.clock.fastForward(1100);
+  await expect(page.locator('.minigame-hud')).toContainText('2회차');
+  await bank(page);
+  await result(page, 'rhythm', info);
+});
+
+test('a short landscape screen shows the current record and banks it after a pause', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await play(page, 'ocean', { data: { [scores]: { ocean: 10 } } });
+  const title = page.locator('.arc-title small');
+  await expect(title).toContainText('최고 10점');
+  await page.clock.runFor(2300);
+  await expect(title).toContainText('★ 신기록');
+  await button(page, '일시정지').tap();
+  const finish = button(page, '기록 저장하고 마치기');
+  await expect(finish).toBeInViewport({ ratio: 0.99 });
+  await finish.tap();
+  await result(page, 'ocean', info);
+  expect((await stored(page, scores)).ocean).toBeGreaterThan(10);
+});
+
+test('missing snacks uses all hearts and ends play without a timer', async ({ page }) => {
+  await page.addInitScript(() => {
+    Math.random = () => 0.25;
+  });
+  await play(page, 'catch');
+  await page.clock.runFor(15000);
+  await expect(page.locator('.arc-result')).toBeVisible();
+});
+
+test('an unfinished album saves the points earned before the last miss', async ({ page }, info) => {
+  await play(page, 'memory');
+  const cards = page.locator('.match-board button');
+  const labels = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
+  const pair = labels.lastIndexOf(labels[0]);
+  const first = labels.findIndex((l) => l !== labels[0]);
+  const other = labels.findIndex((l) => l !== labels[0] && l !== labels[first]);
+  await page.clock.fastForward(1700);
+  await cards.first().tap();
+  await cards.nth(pair).tap();
+  for (let i = 0; i < 9; i++) {
+    await cards.nth(first).tap();
+    await cards.nth(other).tap();
+    await page.clock.fastForward(760);
+  }
+  await result(page, 'memory-points', info);
+  expect((await stored(page, scores)).memory).toBeUndefined();
+  expect((await stored(page)).owned).not.toContain('gold');
 });

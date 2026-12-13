@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { drawFruit } from '../../pixel/fruitArt';
 import { brush, IVORY, SUN } from '../../pixel/brush';
 import { scannerSound } from '../../utils/sound';
-import { PlayButton, StartCard, useGame, useGameFrame, type GameProps } from './arcade';
+import { ramp } from './difficulty';
+import { useRun, PlayButton, StartCard, useGame, useGameFrame, type GameProps } from './arcade';
 import {
   ballAt,
   clamp,
@@ -10,6 +11,7 @@ import {
   HEIGHT,
   LINE,
   stepFruit,
+  harvestFruit,
   STEPS_PER_SEC,
   WIDTH,
   type Ball,
@@ -45,11 +47,14 @@ export function FruitMergeGame({ onComplete, bestScore }: GameProps) {
     input: -1,
     done: false,
     drops: 0,
+    harvests: 0,
     closeAt: 0,
   });
   // Allow the last fruit or a shake to finish its cascade before scoring.
   const settled = () =>
-    sim.current.balls.every((f) => f.age > 0.28 && Math.abs(f.vy) < 15 && Math.abs(f.vx) < 15);
+    sim.current.balls.every(
+      (f) => f.level !== FRUITS.length - 1 && f.age > 0.28 && Math.abs(f.vy) < 15 && Math.abs(f.vx) < 15
+    );
   function packBasket() {
     if (clock.paused || sim.current.closeAt) return;
     if (settled()) {
@@ -72,13 +77,20 @@ export function FruitMergeGame({ onComplete, bestScore }: GameProps) {
       bonus: s.top + s.longest,
       heartsEarned: s.top >= 5 ? 3 : 2,
       nutritionEarned: 15,
-      detail: '가장 큰 과일은 ' + FRUITS[s.top].name + ' · 최대 ' + s.longest + '연쇄',
+      detail:
+        (s.harvests ? '수박 ' + s.harvests + '통 수확 · ' : '') +
+        '가장 큰 과일은 ' +
+        FRUITS[s.top].name +
+        ' · 최대 ' +
+        s.longest +
+        '연쇄',
       bokjjyuReaction:
         s.top === 7
           ? '커다란 수박 완성! 우리 모두 한 조각씩 나눠요!'
           : '동글동글 과일이 쌓이는 게 너무 재밌었어요!',
     });
   }
+  useRun(score, packBasket);
   useGameFrame(playing, clock, (time, dt) => {
     const ctx = canvas.current?.getContext('2d');
     const s = sim.current;
@@ -96,11 +108,19 @@ export function FruitMergeGame({ onComplete, bestScore }: GameProps) {
         setNotice(FRUITS[f.level].name + ' 완성! ' + (s.chain > 1 ? s.chain + '연쇄' : ''));
         scannerSound.playNote(330 * 2 ** (f.level / 7), 0.2);
       });
+      harvestFruit(s.balls, (f) => {
+        s.harvests++;
+        s.pops.push({ x: f.x, y: f.y, time });
+        setShaken(false);
+        setNotice('수박 ' + s.harvests + '통 수확! 흔들기 충전');
+        scannerSound.play('milestone');
+      });
       s.step--;
     }
+    const grace = 2 - ramp(s.drops, 65);
     const overflow = s.balls.some((f) => f.age > 0.65 && f.y - f.r < LINE && Math.abs(f.vy) < 12);
     s.penalty = overflow ? s.penalty + dt : 0;
-    if (s.penalty > 2 || s.top === 7 || (s.closeAt && (settled() || clock.now() >= s.closeAt))) {
+    if (s.penalty > grace || (s.closeAt && (settled() || clock.now() >= s.closeAt))) {
       finish();
       return;
     }
@@ -110,7 +130,7 @@ export function FruitMergeGame({ onComplete, bestScore }: GameProps) {
       rect(j, LINE, 10, HEIGHT - LINE, '#fff7df');
       rect(j, 0, 10, LINE - 1, '#ffd5ac');
     }
-    if (s.penalty) rect(0, LINE - 5, (WIDTH * s.penalty) / 2, 4, '#dc4e5f');
+    if (s.penalty) rect(0, LINE - 5, (WIDTH * s.penalty) / grace, 4, '#dc4e5f');
     for (let x = 0; x < WIDTH; x += 9) rect(x, LINE, 5, 1, '#b85743');
     if (!s.closeAt && clock.now() >= s.waiting) {
       for (let y = LINE; y < HEIGHT; y += 6) rect(s.x, y, 1, 3, '#af73568a');
@@ -142,7 +162,10 @@ export function FruitMergeGame({ onComplete, bestScore }: GameProps) {
         }}
       >
         <p>좌우로 움직인 뒤 손을 떼면 과일이 떨어져요. 같은 과일끼리 합쳐 수박을 만들어 보세요.</p>
-        <p>점선을 2초 넘기면 끝나요. 한 번만 바구니를 흔들 수 있어요.</p>
+        <p>
+          점선 위의 빨간 막대가 차면 끝나요. 갈수록 빨리 차요. 수박은 자동으로 수확하고 흔들기가 다시
+          생겨요.
+        </p>
         <small>체리 → 포도 → 귤 → 사과 → 복숭아 → 배 → 멜론 → 수박</small>
         {bestScore !== undefined && <small>최고 {bestScore}점</small>}
       </StartCard>

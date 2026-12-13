@@ -95,3 +95,14 @@ export function stepFruit(balls: Ball[], onMerge: (fruit: Ball) => void) {
     }
   }
 }
+
+// Keep the watermelon visible briefly, then free its space for the next chain.
+export function harvestFruit(balls: Ball[], onHarvest: (fruit: Ball) => void) {
+  for (let i = balls.length - 1; i >= 0; i--) {
+    const fruit = balls[i];
+    if (fruit.level === FRUITS.length - 1 && fruit.age >= 0.65) {
+      balls.splice(i, 1);
+      onHarvest(fruit);
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { useGame } from './arcade';
+import { useGame, useRun } from './arcade';
 import React, { useEffect, useRef, useState } from 'react';
 import { scannerSound } from '../../utils/sound';
 import type { MiniGameResult } from './types';
@@ -97,6 +97,8 @@ export const HouseTowerGame: React.FC<HouseTowerGameProps> = ({ bestFloors, onCo
     setPhase('done');
     onComplete(res);
   };
+
+  useRun(floors, finishBuilding);
 
   const dropBlock = () => {
     if (clock.paused || phase !== 'playing') return;
@@ -304,7 +306,7 @@ export const HouseTowerGame: React.FC<HouseTowerGameProps> = ({ bestFloors, onCo
           {building.name} {floors}층 {floors >= 5 ? '🏠' : '/ 5'}
         </span>
         {perfectStreak > 0 && <span>✨ {perfectStreak}연속</span>}
-        {bestFloors !== undefined && <span>🏆 최고 {bestFloors}층</span>}
+        {phase === 'ready' && bestFloors !== undefined && <span>🏆 최고 {bestFloors}층</span>}
       </div>
 
       <div className="minigame-canvas-wrap">

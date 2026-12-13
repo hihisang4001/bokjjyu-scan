@@ -12,7 +12,8 @@ import {
   PROP_WATER_CUP,
 } from '../../pixel/sprites';
 import { scannerSound } from '../../utils/sound';
-import { PlayButton, StartCard, useGame, useGameFrame, type GameProps } from './arcade';
+import { orderSeconds, ramp } from './difficulty';
+import { useRun, PlayButton, StartCard, useGame, useGameFrame, type GameProps } from './arcade';
 
 const pantry = [
   { label: '딸기', icon: '🍓', sprite: PROP_STRAWBERRY, color: '#f4808c' },
@@ -40,6 +41,8 @@ export function CafeGame({ onComplete, bestScore }: GameProps) {
   const [orders, setOrders] = useState(recipes);
   const [dish, setDish] = useState(0);
   const [score, setScore] = useState(0);
+  const [seconds, setSeconds] = useState(orderSeconds(0));
+  const deadline = useRef(0);
   const [errors, setErrors] = useState(0);
   const [amount, setAmount] = useState(0);
   const [hint, setHint] = useState('주문에 적힌 순서대로 골라 주세요.');
@@ -54,14 +57,39 @@ export function CafeGame({ onComplete, bestScore }: GameProps) {
     gauge: 0,
     lastChop: 0,
   });
-  const order = orders[dish];
+  const order = orders[dish % orders.length];
   const ingredients = order.items.map((i) => pantry[i]);
-  const target = phase === '썰기' ? 3 + dish : 6 + dish;
+  const target = (phase === '썰기' ? 3 : 6) + Math.min(2, dish);
   const g = gesture.current;
-  const center = [46, 58, 37][dish];
-  const zone = 15 - dish * 2;
+  const center = [46, 58, 37, 64, 50][dish % 5];
+  const zone = 15 - 8 * ramp(dish, 5);
+  function finish() {
+    onComplete({
+      gameId: 'cafe',
+      score,
+      scoreUnit: '점',
+      heartsEarned: dish >= 3 ? 3 : dish ? 1 : 0,
+      nutritionEarned: dish ? 18 : 0,
+      bonus: Math.floor(score / 45),
+      prizes: dish >= 3 ? ['cart'] : [],
+      summaryText: dish + '접시 완성 · ' + score + '점',
+      detail: dish
+        ? '마지막 요리는 ' + orders[(dish - 1) % orders.length].name + '!'
+        : '재료를 고르고 썰기와 젓기 버튼을 눌러 보세요.',
+      bokjjyuReaction: dish
+        ? '냠냠! 엄마랑 같이 만든 간식은 세상에서 제일 맛있어요.'
+        : '우리 다음엔 같이 만들어 봐요!',
+    });
+  }
+  useRun(score, finish);
 
   useGameFrame(playing, clock, (t) => {
+    const left = Math.ceil((deadline.current - clock.now()) / 1000);
+    if (left <= 0) {
+      finish();
+      return;
+    }
+    if (left !== seconds) setSeconds(left);
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
     const { rect, box, oval, gleam } = brush(ctx);
@@ -126,7 +154,7 @@ export function CafeGame({ onComplete, bestScore }: GameProps) {
       } else {
         for (let j = 0; j < 4; j++) drawSprite(ctx, ingredients[0].sprite, 67 + j * 13, 74);
         drawSprite(ctx, PROP_HEART, 114, 23 + Math.round(Math.sin(t * 4)));
-        g.gauge = 50 + 48 * Math.sin(t * (2.4 + dish * 0.45));
+        g.gauge = 50 + 48 * Math.sin(t * (2.4 + 2.6 * ramp(dish, 6)));
         box(9, 45, 108, 13, '#fff4de');
         rect(13 + center - zone, 47, zone * 2, 9, '#50b786');
         gleam(13 + center, 51, SUN);
@@ -161,27 +189,19 @@ export function CafeGame({ onComplete, bestScore }: GameProps) {
     }
   }
   function serve() {
-    if (clock.paused) return;
+    if (clock.paused || clock.now() >= deadline.current) return;
     const delta = Math.abs(g.gauge - center);
     const earned = Math.max(40, 100 - errors * 10) + (delta <= zone ? 60 : delta <= zone * 2 ? 30 : 0);
     const total = score + earned;
-    if (dish === 2) {
-      onComplete({
-        gameId: 'cafe',
-        score: total,
-        scoreUnit: '점',
-        heartsEarned: 3,
-        nutritionEarned: 18,
-        bonus: Math.floor(total / 45),
-        prizes: ['cart'],
-        summaryText: '세 접시 완성 · ' + total + '점',
-        detail: '오늘의 마지막 메뉴는 ' + order.name + '!',
-        bokjjyuReaction: '냠냠! 엄마랑 같이 만든 간식은 세상에서 제일 맛있어요.',
-      });
-      return;
-    }
+    deadline.current = clock.now() + orderSeconds(dish + 1) * 1000;
+    setSeconds(orderSeconds(dish + 1));
+    g.gauge = 0;
     scannerSound.play('milestone');
-    setHint('방금 요리 +' + earned + '점! 다음 재료를 골라 주세요.');
+    setHint(
+      dish === 2
+        ? '디저트 카트 획득! 다음 주문도 부탁해요.'
+        : '방금 요리 +' + earned + '점! 다음 재료를 골라 주세요.'
+    );
     setScore(total);
     setDish(dish + 1);
     setPhase('재료');
@@ -201,13 +221,14 @@ export function CafeGame({ onComplete, bestScore }: GameProps) {
         onStart={() => {
           const start = Math.floor(Math.random() * recipes.length);
           setOrders([...recipes.slice(start), ...recipes.slice(0, start)]);
+          deadline.current = clock.now() + orderSeconds(0) * 1000;
           setPlaying(true);
         }}
       >
         <p>
-          주문 세 개를 완성해 디저트 카트를 받아요. 재료를 고르고 썰고 섞은 뒤 초록 칸에서 마무리하세요.
+          제한 시간 안에 재료를 고르고 썰고 섞은 뒤 초록 칸에서 마무리해요. 세 접시를 내면 카트를 받아요!
         </p>
-        <p>손가락으로 직접 요리하거나 아래 버튼을 눌러도 돼요.</p>
+        <p>주문마다 시간이 짧아져요. 쓸어 썰고 원을 그려 젓거나 아래 버튼을 누르세요.</p>
         {bestScore !== undefined && <small>최고 {bestScore}점</small>}
       </StartCard>
     );
@@ -215,9 +236,10 @@ export function CafeGame({ onComplete, bestScore }: GameProps) {
     <div className="minigame-stage cafe-stage">
       <div className="minigame-hud">
         <span>
-          {dish + 1}/3 · {order.name}
+          {dish + 1}번 · {order.name}
         </span>
         <span>{score}점</span>
+        <span className={seconds <= 5 ? 'low-time' : ''}>{seconds}초</span>
       </div>
       <div className="arc-steps">
         {phases.map((p) => (
