@@ -52,23 +52,25 @@ export function drawDecor(ctx: Ctx, id: string, x: number, y: number, t: number)
   ctx.translate(Math.round(x), Math.round(y));
   switch (id) {
     case dreamCave.id: {
-      // The same single arch, mother and five piglets as the story.
+      // Both families share the tiny shelf arch.
       oval(14, 14, 14, 10, INK);
       oval(14, 13, 13, 10, '#ae7343');
-      oval(14, 14, 11, 8, '#573436');
+      oval(14, 14, 12, 8, '#573436');
       for (const x of [5, 10, 15, 21]) oval(x, 5, 4, 2, x % 2 ? '#629342' : '#afd253');
-      oval(14, 13, 7, 5, '#ffe6cb');
-      r(8, 9, 3, 3, '#f39a82');
-      r(17, 9, 3, 3, '#473b3e');
-      r(11, 12, 1, 1, INK);
-      r(16, 12, 1, 1, INK);
-      r(12, 14, 4, 2, '#ee8074');
-      for (let i = 0; i < 5; i++) {
-        const x = 4 + i * 5;
-        oval(x, 19, 2, 2, '#ffe6cb');
-        r(x - 1, 17, 2, 1, '#473b3e');
-        r(x - 1, 19, 2, 1, '#ee8074');
-        r(x - 2, 21, 5, 1, SUN);
+      for (const cx of [8, 20]) {
+        oval(cx, 13, 5, 4, '#ffe6cb');
+        r(cx - 4, 9, 2, 2, '#f39a82');
+        r(cx + 2, 9, 2, 2, '#473b3e');
+        r(cx - 2, 12, 1, 1, INK);
+        r(cx + 2, 12, 1, 1, INK);
+        r(cx - 1, 14, 3, 2, '#ee8074');
+        for (let i = 0; i < 5; i++) {
+          const x = cx - 5 + i * 2;
+          r(x, 17 + (i % 2), 2, 3, '#ffe6cb');
+          r(x, 17 + (i % 2), 1, 1, INK);
+          r(x, 19 + (i % 2), 1, 1, '#ee8074');
+        }
+        r(cx - 6, 21, 12, 1, SUN);
       }
       gleam(14, 3 + Math.sin(t * 3), IVORY, 2);
       gleam(25, 6, SUN, 1);

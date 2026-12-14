@@ -24,7 +24,7 @@ export const dreamCave: Collectible = {
   name: '아기돼지 복동굴',
   shelf: 'decor',
   rank: '전설',
-  line: '외할머니가 꿈에서 만난 아기돼지 다섯 마리예요!',
+  line: '외할머니가 꿈에서 만난 두 돼지 가족이에요!',
 };
 
 // Anchor the surprise to the day the family shared the dream, not the day

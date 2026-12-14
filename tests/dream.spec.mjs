@@ -34,6 +34,41 @@ async function ready(page, selector) {
     .toBe(true);
 }
 
+// Count pairs of visible nostrils, so replaying a single family cannot pass the wide view.
+async function checkPigs(page, view) {
+  const counts = await page.locator('.dream-picture canvas').evaluate((canvas) => {
+    const { width, height } = canvas;
+    const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
+    function pairs(red, green, blue, start = 0, end = width) {
+      let bands = 0,
+        previous = false;
+      for (let x = start; x < end; x++) {
+        let hit = false;
+        for (let i = x * 4; i < data.length; i += width * 4) {
+          if (data[i] === red && data[i + 1] === green && data[i + 2] === blue) {
+            hit = true;
+            break;
+          }
+        }
+        if (hit && !previous) bands++;
+        previous = hit;
+      }
+      return bands / 2;
+    }
+    return {
+      mothers: [pairs(131, 61, 64, 0, width / 2), pairs(131, 61, 64, width / 2)],
+      piglets: pairs(174, 84, 73),
+    };
+  });
+  expect(counts).toEqual(
+    {
+      right: { mothers: [1, 0], piglets: 5 },
+      left: { mothers: [0, 1], piglets: 5 },
+      both: { mothers: [1, 1], piglets: 10 },
+    }[view]
+  );
+}
+
 async function crossWeek(page, days = 7) {
   await page.clock.fastForward((24 * days - 12) * 3600000);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -57,18 +92,25 @@ test('week 7 adds a second gift and the room miniature opens the story again', a
   await ready(page, '.dream-picture');
   await expect(page.locator('.dream-story')).toContainText('수풀 사이로 작은 굴');
   await capture(page, info, 'grove');
-  const right = () =>
-    page
-      .locator('.dream-picture canvas')
-      .evaluate((canvas) => canvas.getContext('2d').getImageData(190, 88, 1, 1).data[1]);
-  const green = await right();
-  await button(page, '굴 안쪽 바라보기').tap();
-  await page.clock.runFor(950);
-  await capture(page, info, 'panning');
-  await page.clock.runFor(1100);
-  expect(await right()).not.toBe(green);
-  await capture(page, info, 'dream');
+  await button(page, '오른쪽 바라보기').tap();
+  await page.clock.runFor(2050);
+  await capture(page, info, 'right');
+  await checkPigs(page, 'right');
   await expect(page.locator('.dream-story')).toContainText('줄무늬 아기돼지 다섯 마리');
+  await button(page, '왼쪽 바라보기').tap();
+  await page.clock.runFor(800);
+  await capture(page, info, 'panning');
+  await page.clock.runFor(950);
+  await capture(page, info, 'left');
+  await checkPigs(page, 'left');
+  await expect(page.locator('.dream-story')).toContainText('또 다른 어미돼지');
+  await button(page, '두 가족 함께 보기').tap();
+  await page.clock.runFor(1200);
+  await capture(page, info, 'both');
+  await checkPigs(page, 'both');
+  await expect(page.locator('.dream-story')).toContainText('어미돼지 두 마리와 아기돼지 열 마리');
+  await button(page, '처음부터 다시 보기').tap();
+  await expect(button(page, '오른쪽 바라보기')).toBeVisible();
   await button(page, '복쮸 방으로').tap();
   await page.clock.runFor(250);
   expect(await stored(page)).toMatchObject({
@@ -79,7 +121,7 @@ test('week 7 adds a second gift and the room miniature opens the story again', a
   const b = await page.locator('.pixel-canvas').boundingBox();
   await page.touchscreen.tap(b.x + (16 * b.width) / 160, b.y + (118 * b.height) / 144);
   await ready(page, '.dream-picture');
-  await expect(button(page, '굴 안쪽 바라보기')).toBeVisible();
+  await expect(button(page, '오른쪽 바라보기')).toBeVisible();
   await button(page, '닫기').tap();
   await page.reload();
   await page.clock.runFor(300);
@@ -115,9 +157,12 @@ test('late visit keeps furniture and lets the family choose the cave on a small 
   await page.locator('[data-item="dream-cave"]').tap();
   await button(page, '태몽 보기').tap();
   await ready(page, '.dream-picture');
-  await button(page, '굴 안쪽 바라보기').tap();
-  await page.clock.runFor(1200);
+  await button(page, '오른쪽 바라보기').tap();
+  await button(page, '왼쪽 바라보기').tap();
   await capture(page, info, 'small-dream');
+  await expect(button(page, '오른쪽 다시 보기')).toBeInViewport();
+  await button(page, '오른쪽 다시 보기').tap();
+  await checkPigs(page, 'right');
   const canvas = await page.locator('.dream-picture canvas').boundingBox();
   const area = await page.locator('.dream-picture').boundingBox();
   expect(area.height).toBeGreaterThanOrEqual(canvas.height);
@@ -155,9 +200,14 @@ test('dad preview opens the cave from both week 7 entry points without granting 
   await ready(page, '.dream-picture');
   await expect(page.locator('.dream-story')).toContainText('볏짚');
   await expect(button(page, '복동굴을 방에 놓기')).toHaveCount(0);
-  await button(page, '굴 안쪽 바라보기').tap();
+  await button(page, '오른쪽 바라보기').tap();
   await expect(page.locator('.dream-story')).toContainText('어미돼지 한 마리');
   await expect(page.locator('.dream-story')).toContainText('아기돼지 다섯 마리');
+  await checkPigs(page, 'right');
+  await page.locator('.dream-picture').tap();
+  await checkPigs(page, 'left');
+  await button(page, '두 가족 함께 보기').tap();
+  await checkPigs(page, 'both');
   await button(page, '미리보기 닫기').tap();
   await page.locator('.gift-reopen-btn').tap();
   await ready(page, '.gift-box-stage');

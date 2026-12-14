@@ -1244,3 +1244,16 @@ canvas:focus-visible {
   padding: 8px;
   gap: 2px;
 }
+
+.dream-turns {
+  display: flex;
+  gap: 6px;
+}
+.dream-turns button {
+  flex: 1;
+  padding-inline: 4px;
+  word-break: keep-all;
+}
+.dream-turns button:not(:only-child) {
+  font-size: 13px;
+}

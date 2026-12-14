@@ -97,16 +97,40 @@ function family(ctx: Ctx, x: number, t: number) {
   ctx.restore();
 }
 
-// One continuous view. The foreground moves past the viewer as the camera
-// follows the straw from the entrance to the sleeping family on the right.
-export function drawDream(ctx: Ctx, t: number, progress: number) {
+const left = 240,
+  right = 376;
+const middle = (left + right) / 2;
+
+function nest(ctx: Ctx, center: number, t: number) {
+  const { rect: r, oval } = brush(ctx);
+  oval(center, 119, 75, 17, '#eb9341');
+  oval(center, 113, 73, 15, '#fbd676');
+  for (let i = 0; i < 165; i++) {
+    const x = center - 72 + ((i * 47) % 141),
+      y = 103 + ((i * 17) % 31);
+    r(x, y, 3 + (i % 7), 1, ['#e99f42', '#fff3ae', '#efb249', '#ffdb75'][i % 4]);
+  }
+  ctx.save();
+  ctx.translate(center, 0);
+  if (center === right) ctx.scale(-1, 1);
+  family(ctx, 0, t);
+  ctx.restore();
+}
+
+// Camera stops: 0 entrance, 1 right, 2 left, 3 both nests. Once inside,
+// the camera pans across one continuous floor, without crossing the entrance again.
+export function drawDream(ctx: Ctx, t: number, shot: number) {
   const { rect: r, oval, gleam } = brush(ctx);
   ctx.imageSmoothingEnabled = false;
-  const zoom = 1 + progress * progress;
+  const progress = Math.min(1, shot);
+  const turn = Math.max(0, Math.min(1, shot - 1));
+  const wide = Math.max(0, shot - 2);
+  const zoom = 1 + progress * progress - 0.46 * Math.sin(Math.PI * turn) - wide;
+  const focusX = 140 + (right - 140) * progress - (right - left) * turn + (middle - left) * wide;
   ctx.save();
   ctx.translate(140, 82);
   ctx.scale(zoom, zoom);
-  ctx.translate(-Math.round(140 + 236 * progress), -Math.round(82 + 5 * progress));
+  ctx.translate(-Math.round(focusX), -Math.round(82 + 5 * progress - 5 * wide));
   r(0, 0, 560, 164, '#452632');
   for (let i = 0; i < 68; i++) {
     const x = (i * 103) % 540,
@@ -139,22 +163,37 @@ export function drawDream(ctx: Ctx, t: number, progress: number) {
     r(x - 4, y - 3 + ((i * 13) % 7), 7 + (i % 7), 1, i % 3 ? SUN : IVORY);
     r(x + 6, y + 4 + (i % 6), 3 + (i % 8), 1, '#ffc066');
   }
-  oval(376, 119, 80, 17, '#eb9341');
-  oval(376, 113, 77, 15, '#fbd676');
-  for (let i = 0; i < 165; i++) {
-    const x = 304 + ((i * 47) % 141),
-      y = 103 + ((i * 17) % 31);
-    r(x, y, 3 + (i % 7), 1, ['#e99f42', '#fff3ae', '#efb249', '#ffdb75'][i % 4]);
+  // The left nest is behind the viewer along the entry path.
+  if (shot > 1) {
+    for (let k = 0; k < 12; k++) oval(left, 98, 118 - 6 * k, 75 - 4 * k, 'rgba(255,174,66,0.075)');
+    nest(ctx, left, t + 1.1);
+    heart(ctx, left + 12, 51 + Math.sin(t * 3 + 1));
   }
-  family(ctx, 376, t);
+  nest(ctx, right, t);
+  if (progress > 0.9) heart(ctx, right - 12, 51 + Math.sin(t * 3));
   for (let i = 0; i < 45; i++) {
     const x = 87 + ((i * 53) % 364),
       y = 33 + ((i * 19) % 69);
-    if (x > 310 && y > 56) continue;
-    if (Math.sin(t * 2 + i) > 0)
-      gleam(x, y + Math.sin(t + i) * 3, i % 2 ? IVORY : SUN, i % 3 === 0 ? 2 : 1);
+    if ((x > 310 || (shot > 1 && x > 174)) && y > 54) continue;
+    if (Math.sin(t * 2 + i) > 0) gleam(x, y + Math.sin(t + i) * 3, IVORY, i % 3 === 0 ? 2 : 1);
   }
-  if (progress > 0.9) heart(ctx, 388, 51 + Math.sin(t * 3));
+  if (shot > 1) {
+    // One shared ceiling and a central sprout give the pan a fixed landmark.
+    for (let x = 164; x < 454; x += 12) {
+      const y = Math.round(3 + ((x - middle) / 27) ** 2);
+      oval(x, y, 16, 14, '#38212c');
+      r(x - 7, y + 12, 12, 2, '#8a4835');
+      if (x % 36 === 20) gleam(x, y + 18, SUN, 1);
+    }
+    r(middle - 1, 83, 2, 17, '#6f9138');
+    leaf(ctx, middle, 81, -10, true);
+    leaf(ctx, middle, 78, 10, true);
+    gleam(middle, 73 + Math.sin(t * 2), SUN, 2);
+    for (let i = 0; i < 24; i++) {
+      const x = 172 + i * 12;
+      leaf(ctx, x, 150 + Math.sin(i * 2) * 4, i % 2 ? -14 : 12, i % 3 === 0);
+    }
+  }
   ctx.restore();
 
   // The rim of the one entrance expands beyond the edges as we look inside.
