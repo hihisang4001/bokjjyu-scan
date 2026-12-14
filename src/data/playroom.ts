@@ -6,6 +6,7 @@ export type Hat =
   | 'goggles'
   | 'headband'
   | 'party'
+  | 'pig'
   | 'panda'
   | 'crown'
   | 'duck'

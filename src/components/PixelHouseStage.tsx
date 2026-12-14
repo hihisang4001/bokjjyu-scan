@@ -1095,6 +1095,10 @@ export const PixelHouseStage: React.FC<PixelHouseStageProps> = ({
           return;
         }
         const slots = displaySlots(room);
+        if (collection.equipped.pet && Math.abs(px - slots.pet) < 15 && Math.abs(py - 116) < 14) {
+          onPlay(collection.equipped.pet);
+          return;
+        }
         if (collection.equipped.decor && px < 32 && Math.abs(py - slots.decor - 12) < 16) {
           onPlay(collection.equipped.decor);
           return;

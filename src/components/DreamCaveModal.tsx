@@ -1,3 +1,4 @@
+import { DreamGifts } from './DreamGifts';
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { scannerSound } from '../utils/sound';
@@ -135,6 +136,7 @@ export default function DreamCaveModal({ placed, onClose, onPlace }: Props) {
             <p>{current.story}</p>
             <p className="dream-quote">{current.note}</p>
           </div>
+          {step === 3 && <DreamGifts />}
           <div className="dream-turns">
             {step === 2 && !moving && (
               <button type="button" className="secondary-btn" onClick={() => setTarget(1)}>

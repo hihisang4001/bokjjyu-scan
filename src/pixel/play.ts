@@ -1,8 +1,8 @@
 import { ROOMS, type Outfit } from '../data/playroom';
-import { findItem } from '../data/collection';
+import { dreamPet, findItem } from '../data/collection';
 import type { StageId } from '../types';
 import { drawHiResBaby, type BabyPose } from './babyHiRes';
-import { drawDecor, drawDoll } from './collectionArt';
+import { drawDecor, drawDoll, drawPiglet } from './collectionArt';
 import { brush, INK, IVORY, SUN, type Ctx } from './brush';
 import {
   drawSprite,
@@ -36,6 +36,10 @@ export function drawPlay(ctx: Ctx, target: number | string, stage: StageId, outf
     pose = feet ? 'walkA' : 'walkB';
   };
   switch (target) {
+    case dreamPet.id:
+      y -= Math.round(Math.max(0, wave) * 8);
+      pose = 'happy';
+      break;
     case 5:
     case 6:
     case 7:
@@ -311,7 +315,11 @@ export function drawPlay(ctx: Ctx, target: number | string, stage: StageId, outf
         r((i * 23) % 160, 38 + ((t * 32 + i * 17) % 92), 2, 3, [SUN, '#ed667c', '#59dfcc'][i % 3]);
       break;
     default:
-      if (doll?.shelf === 'doll') drawDoll(ctx, doll, cx - 10, lift);
+      if (doll?.shelf === 'pet') {
+        const friendX = cx - 31 + Math.round(Math.sin(t * 3) * 5);
+        oval(friendX, 125, 11, 2, '#51293940');
+        drawPiglet(ctx, friendX, 125 - Math.max(0, Math.sin(t * 5.2 - 0.6)) * 14, t);
+      } else if (doll?.shelf === 'doll') drawDoll(ctx, doll, cx - 10, lift);
       else if (doll) drawDecor(ctx, doll.id, cx - 14, y - 18, t);
       float(PROP_HEART, 3);
   }

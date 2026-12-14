@@ -1,6 +1,6 @@
 import type { Collectible, Collection } from '../data/collection';
 import type { Playroom } from '../data/playroom';
-import { dreamCave, findItem } from '../data/collection';
+import { dreamCave, dreamDoll, findItem } from '../data/collection';
 import { brush, INK, IVORY, SUN, type Ctx } from './brush';
 import { drawHiResBaby } from './babyHiRes';
 import { drawSprite, PROP_CAKE, PROP_STAR } from './sprites';
@@ -15,7 +15,10 @@ export function drawDoll(ctx: Ctx, item: Collectible, x: number, y: number) {
     oval(x + a, y + b, size - 1, size - 1, color);
   };
   for (const k of [5, 15]) {
-    if (id === 'lulu') {
+    if (id === dreamDoll.id) {
+      box(x + k - 3, y + 1, 6, 7, main);
+      r(x + k - 1, y + 2, 2, 4, '#e36d70');
+    } else if (id === 'lulu') {
       box(x + k - 2, y - 3, 5, 10, main);
       r(x + k, y - 1, 1, 5, IVORY);
     } else if (id === 'momo') {
@@ -39,11 +42,57 @@ export function drawDoll(ctx: Ctx, item: Collectible, x: number, y: number) {
     if (id !== 'mint') r(x + k, y + 8, 2, 2, INK);
     r(x + (k < 10 ? 4 : 14), y + 10, 2, 1, '#f58e83');
   }
-  if (id === 'pipi') r(x + 8, y + 9, 5, 2, '#de6f3d');
+  if (id === dreamDoll.id) {
+    oval(x + 10, y + 11, 4, 2, '#d36060');
+    oval(x + 10, y + 11, 3, 1, '#ff887a');
+    for (const k of [8, 11]) r(x + k, y + 11, 2, 1, INK);
+    // A little red ribbon with a gold bell.
+    for (const k of [6, 11]) r(x + k, y + 14, 4, 3, '#df4052');
+    r(x + 9, y + 15, 3, 3, SUN);
+    r(x + 10, y + 15, 1, 1, IVORY);
+  } else if (id === 'pipi') r(x + 8, y + 9, 5, 2, '#de6f3d');
   else {
     r(x + 9, y + 10, 2, 1, INK);
     r(x + 9, y + 11, 3, 1, '#b55c50');
   }
+}
+
+// The piglet stands on its own feet, independently of the plush shelf.
+export function drawPiglet(ctx: Ctx, x: number, feet: number, t: number, faceLeft = false) {
+  const { rect: r, oval, box } = brush(ctx);
+  const milk = '#fff0db',
+    salmon = '#ff9b8c',
+    patch = '#473843';
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(feet));
+  if (faceLeft) ctx.scale(-1, 1);
+  const wiggle = Math.round(Math.sin(t * 5));
+  // Curled tail, little hooves and a striped back.
+  r(-11, -8, 4, 1, INK);
+  box(-13, -12 + wiggle, 5, 5, salmon);
+  r(-11, -10 + wiggle, 2, 1, INK);
+  for (const k of [-7, 2]) {
+    box(k, -6, 4, 6, milk);
+    r(k, -2, 4, 2, patch);
+  }
+  oval(-2, -8, 9, 6, INK);
+  oval(-2, -8, 8, 5, milk);
+  for (const k of [-8, -4]) for (let j = 0; j < 6; j++) r(k + Math.floor(j / 3), -13 + j, 2, 1, patch);
+  ctx.translate(5, -10 + Math.round(Math.sin(t * 3)));
+  for (const k of [-5, 5]) {
+    oval(k, -5, 3, 4, INK);
+    oval(k, -5, 2, 3, k < 0 ? patch : salmon);
+  }
+  oval(0, 0, 8, 6, INK);
+  oval(0, 0, 7, 5, milk);
+  oval(-3, -3, 3, 2, patch);
+  for (const k of [-4, 4]) {
+    r(k, -1, 2, t % 3 < 0.16 ? 1 : 2, INK);
+    r(k + (k < 0 ? -2 : 0), 1, 3, 1, '#ffb0a0');
+  }
+  oval(1, 2, 4, 2, salmon);
+  for (const k of [-1, 2]) r(k, 2, 1, 2, '#934541');
+  ctx.restore();
 }
 
 export function drawDecor(ctx: Ctx, id: string, x: number, y: number, t: number) {
@@ -334,6 +383,7 @@ export function drawPaper(
 // the wardrobe preview and the tap handler must all use the same positions.
 export function displaySlots(room: Playroom) {
   return {
+    pet: room.x > 80 ? 46 : 114,
     decor: room.x < 47 && room.y > 103 ? 76 : 106,
     doll: room.x > 113 && room.y > 103 ? 76 : 106,
   };
@@ -353,6 +403,10 @@ export function drawDisplay(
     if (slots.decor < 106) box(1, slots.decor + 23, 30, 4, '#d49b63');
     drawDecor(ctx, equipped.decor, 2, slots.decor, t);
   }
+  if (equipped.pet && playing !== equipped.pet) {
+    brush(ctx).oval(slots.pet, 126, 12, 2, '#51293940');
+    drawPiglet(ctx, slots.pet, 126, t, slots.pet > 80);
+  }
   const doll = findItem(equipped.doll);
   if (doll) {
     box(132, slots.doll + 19, 26, 4, '#d49b63');
@@ -365,6 +419,12 @@ export function drawCollectible(ctx: Ctx, item: Collectible) {
   ctx.imageSmoothingEnabled = false;
   const { box } = brush(ctx);
   if (item.outfit) drawHiResBaby(ctx, 8, 46, 2, 'idle', 'happy', 'happy', false, false, item.outfit);
+  if (item.shelf === 'pet') {
+    ctx.save();
+    ctx.scale(1.65, 1.65);
+    drawPiglet(ctx, 14, 24, 1);
+    ctx.restore();
+  }
   if (item.shelf === 'doll') {
     ctx.save();
     ctx.scale(2, 2);

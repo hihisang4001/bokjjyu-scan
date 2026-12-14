@@ -4,7 +4,7 @@ import { ROOMS, suit, type Outfit } from './playroom';
 import { memoryRecordKey } from '../components/games/types';
 import type { MiniGameBestScores, MiniGameId, MiniGameResult } from '../components/games/types';
 
-export type Shelf = 'outfit' | 'decor' | 'paper' | 'doll' | 'frame';
+export type Shelf = 'outfit' | 'decor' | 'paper' | 'doll' | 'pet' | 'frame';
 export interface Collectible {
   id: string;
   name: string;
@@ -27,6 +27,31 @@ export const dreamCave: Collectible = {
   line: '외할머니가 꿈에서 만난 두 돼지 가족이에요!',
 };
 
+export const dreamOutfit: Collectible = {
+  id: 'dream-hood',
+  shelf: 'outfit',
+  name: '줄무늬 돼지옷',
+  rank: '전설',
+  outfit: suit('줄무늬 돼지옷', 'pig', '#fff0df', '#493940', 'stripes'),
+};
+export const dreamDoll: Collectible = {
+  id: 'dream-plush',
+  shelf: 'doll',
+  name: '복돼지 인형',
+  rank: '전설',
+  colors: ['#ffb3ab', '#fff2d6'],
+  line: '폭신폭신 복돼지를 꼬옥 안아 줄래요!',
+};
+export const dreamPet: Collectible = {
+  id: 'dream-piglet',
+  shelf: 'pet',
+  name: '아기돼지 꿀이',
+  rank: '전설',
+  line: '꿀이야, 나랑 같이 폴짝폴짝 뛰어 보자!',
+};
+export const dreamExtras = [dreamOutfit, dreamDoll, dreamPet];
+export const dreamGifts = [dreamCave, ...dreamExtras];
+
 // Anchor the surprise to the day the family shared the dream, not the day
 // the app is opened. A later visit must not keep moving the gift forward.
 export function dreamWeek(edd: string) {
@@ -35,11 +60,17 @@ export function dreamWeek(edd: string) {
 }
 
 export function receiveDreamCave(state: Collection, unlocked: number, giftWeek: number): Collection {
-  if (unlocked < giftWeek || state.owned.includes(dreamCave.id)) return state;
+  if (unlocked < giftWeek) return state;
+  const missing = dreamGifts.filter((item) => !state.owned.includes(item.id));
+  if (!missing.length) return state;
+  // A family that already put the cave away should keep their room as they left it.
   return {
     ...state,
-    owned: [...state.owned, dreamCave.id],
-    equipped: { ...state.equipped, decor: state.equipped.decor ?? dreamCave.id },
+    owned: [...state.owned, ...missing.map((item) => item.id)],
+    equipped:
+      missing.includes(dreamCave) && !state.equipped.decor
+        ? { ...state.equipped, decor: dreamCave.id }
+        : state.equipped,
   };
 }
 
@@ -146,7 +177,7 @@ export const CATALOG: Collectible[] = [
   { id: 'skyline', name: '소원 별자리', shelf: 'paper', price: 200, colors: ['#67548c', '#ffeeab'] },
   { id: 'gold', name: '추억의 금빛 액자', shelf: 'frame', hint: '가족사진 짝맞추기 완성' },
   { id: 'coral', name: '산호빛 액자', shelf: 'frame', price: 45, colors: ['#ff9077', '#ffe6d8'] },
-  dreamCave,
+  ...dreamGifts,
   ...DOLLS,
   ...trophies,
   ...arrivals,

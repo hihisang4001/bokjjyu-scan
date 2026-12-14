@@ -61,6 +61,23 @@ export function drawCostumeHat(ctx: Ctx, o: Outfit, y: number, pad: number) {
     rect(x + 4, y - 3, 5, 1, '#ffffff91');
   };
   switch (hat) {
+    case 'pig': {
+      // Soft ears, a black patch and a raised snout on the hood.
+      for (const i of [x + 2, x + w - 3]) {
+        oval(i, y - 4, 4, 5, INK);
+        oval(i, y - 4, 3, 4, i < 16 ? b : '#ffaf9c');
+        rect(i - 1, y - 6, 3, 4, '#ef827c');
+        box(i - 2, y, 5, 10, a);
+      }
+      cap(a);
+      oval(11, y - 2, 3, 2, b);
+      rect(10, y - 1, 2, 2, IVORY);
+      rect(20, y - 1, 2, 2, INK);
+      oval(16, y + 2, 5, 3, INK);
+      oval(16, y + 2, 4, 2, '#ff9e91');
+      for (const i of [14, 17]) rect(i, y + 1, 1, 2, '#9a474a');
+      break;
+    }
     case 'duck':
     case 'bear':
     case 'panda':

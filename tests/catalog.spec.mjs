@@ -36,7 +36,7 @@ test('all priced items have distinct art and a late purchase stays equipped', as
   await expect(page.locator('.room-play-row')).toContainText('새벽빛 천사');
   expect(await stored(page)).toMatchObject({
     coins: 200,
-    owned: ['dream-cave', 'dawn'],
+    owned: ['dream-cave', 'dream-hood', 'dream-plush', 'dream-piglet', 'dawn'],
     wear: { 40: 'dawn' },
   });
 });

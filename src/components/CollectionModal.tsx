@@ -3,6 +3,7 @@ import { Coins, X } from 'lucide-react';
 import {
   CATALOG,
   dreamCave,
+  dreamGifts,
   equip,
   FISH,
   findItem,
@@ -32,6 +33,7 @@ const tabs = {
   photos: '사진',
 };
 type Tab = keyof typeof tabs;
+const tabFor = (shelf: Shelf): Tab => (shelf === 'pet' ? 'doll' : shelf);
 
 function Preview({
   week,
@@ -98,21 +100,21 @@ export function CollectionModal({
   const weekly = showPast && tab === 'outfit' && past.length > 0;
   const items = weekly
     ? past
-    : CATALOG.filter((i) => i.shelf === tab && (i !== dreamCave || collection.owned.includes(i.id))).sort(
-        (a, b) => {
-          const weight = (i: Collectible) =>
-            i === dreamCave
-              ? -1
-              : collection.owned.includes(i.id)
-                ? 0
-                : !available(i, unlockedWeek)
-                  ? 3
-                  : i.price
-                    ? 1
-                    : 2;
-          return weight(a) - weight(b);
-        }
-      );
+    : CATALOG.filter(
+        (i) => tabFor(i.shelf) === tab && (!dreamGifts.includes(i) || collection.owned.includes(i.id))
+      ).sort((a, b) => {
+        const weight = (i: Collectible) =>
+          dreamGifts.includes(i)
+            ? -1
+            : collection.owned.includes(i.id)
+              ? 0
+              : !available(i, unlockedWeek)
+                ? 3
+                : i.price
+                  ? 1
+                  : 2;
+        return weight(a) - weight(b);
+      });
   const owned = (i: Collectible) => !!i.fromWeek || collection.owned.includes(i.id);
   const active = (i: Collectible) =>
     (i.shelf === 'outfit' ? collection.wear[week.week] : collection.equipped[i.shelf]) === i.id;
@@ -136,10 +138,13 @@ export function CollectionModal({
         ? '기본 모습으로 돌아왔어요.'
         : item.shelf === 'outfit'
           ? week.week + '주 옷으로 입었어요!'
-          : '방에 놓았어요!'
+          : item.shelf === 'pet'
+            ? '꿀이가 놀러 왔어요!'
+            : '방에 놓았어요!'
     );
   }
   function label(shelf: Shelf) {
+    if (shelf === 'pet') return '방에 초대하기';
     if (shelf === 'outfit') return '입기';
     if (shelf === 'frame' || shelf === 'paper') return '적용하기';
     return '방에 놓기';
@@ -191,6 +196,7 @@ export function CollectionModal({
               </strong>
               <small>
                 {feedback ||
+                  (selected.shelf === 'pet' && '인형 옆에 따로 놀러 와요. 꿀이를 톡 눌러 보세요.') ||
                   (selected === dreamCave && '외할머니가 꿔 주신 복쮸의 태몽이에요.') ||
                   (buying
                     ? locked
@@ -296,7 +302,7 @@ export function CollectionModal({
                   className="shop-feature"
                   type="button"
                   onClick={() => {
-                    setTab(featured.shelf);
+                    setTab(tabFor(featured.shelf));
                     setShowPast(false);
                     setChoice(featured.id);
                     setFeedback('');
@@ -344,7 +350,7 @@ export function CollectionModal({
                         : item.fromWeek
                           ? item.fromWeek + '주'
                           : owned(item)
-                            ? item === dreamCave
+                            ? dreamGifts.includes(item)
                               ? '태몽 선물'
                               : '보유 중'
                             : !available(item, unlockedWeek)

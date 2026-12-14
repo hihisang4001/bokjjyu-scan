@@ -1,3 +1,4 @@
+import { DreamGifts } from './DreamGifts';
 import { dreamCave } from '../data/collection';
 import { ROOMS } from '../data/playroom';
 import React, { useEffect, useRef, useState } from 'react';
@@ -161,10 +162,11 @@ export const WeeklyGiftModal: React.FC<WeeklyGiftModalProps> = ({
                   <strong>
                     {dreamCave.name} {previewDream ? '미리보기' : '열어 보기'} ›
                   </strong>
+                  <DreamGifts />
                   <small>
                     {previewDream
-                      ? '미리보기에서는 선물을 받지 않아요.'
-                      : '꾸미기에서 언제든 다시 볼 수 있어요.'}
+                      ? '실제 주차에 네 가지 선물을 함께 받아요.'
+                      : '꾸미기에 네 가지 태몽 선물이 도착했어요.'}
                   </small>
                 </button>
               )}

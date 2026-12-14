@@ -1261,3 +1261,38 @@ canvas:focus-visible {
 .dream-turns button:not(:only-child) {
   font-size: 13px;
 }
+
+.dream-gifts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  gap: 4px;
+}
+.dream-gifts > span {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: 5px 0;
+  background: #fffaf1;
+  border: 1px solid #dfb883;
+  border-radius: 10px;
+  font-size: clamp(11px, 3.4vw, 13px);
+  color: #573320;
+  word-break: keep-all;
+}
+.dream-gifts .collect-icon {
+  width: 44px;
+  height: 44px;
+  image-rendering: pixelated;
+}
+.dream-gifts small {
+  color: #526936;
+  font-size: 11px;
+  font-weight: 600;
+}
+@media (max-height: 660px) {
+  .dream-gifts .collect-icon {
+    width: 32px;
+    height: 32px;
+  }
+}
