@@ -1239,6 +1239,10 @@ canvas:focus-visible {
   }
 }
 
+.dream-preview strong {
+  font-size: clamp(14px, 4.3vw, 16px);
+  word-break: keep-all;
+}
 .dream-preview {
   margin: 0 0 12px;
   padding: 8px;

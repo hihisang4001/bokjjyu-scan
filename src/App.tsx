@@ -881,7 +881,7 @@ export const App: React.FC = () => {
         {/* 16비트 픽셀 하우스 스테이지 + RPG 대화창 */}
         {showDreamPreview && (
           <button type="button" className="dream-invite dream-preview" onClick={visitDream}>
-            <strong>🐷 외할머니의 태몽 미리보기 ›</strong>
+            <strong>🐷 외할머니의 복쮸 태몽 이야기 보기 ›</strong>
             <small>실제 {dreamRelease}주차에 선물로 받아요.</small>
           </button>
         )}

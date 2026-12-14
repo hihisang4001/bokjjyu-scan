@@ -195,6 +195,12 @@ test('dad preview opens the cave from both week 7 entry points without granting 
   };
   await view(7);
   await expect(trigger).toBeInViewport();
+  await expect(trigger.locator('strong')).toHaveText('🐷 외할머니의 복쮸 태몽 이야기 보기 ›');
+  await expect(trigger).not.toContainText('미리보기');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await capture(page, info, 'dad-small');
+  expect(await trigger.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 390, height: 844 });
   await capture(page, info, 'dad-week');
   await trigger.tap();
   await ready(page, '.dream-picture');
