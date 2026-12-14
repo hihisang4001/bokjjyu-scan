@@ -24,16 +24,15 @@ function heart(ctx: Ctx, x: number, y: number) {
   r(x - 4, y - 2, 2, 2, IVORY);
 }
 
-function family(ctx: Ctx, x: number, t: number, flip: boolean, joy: number) {
+function family(ctx: Ctx, x: number, t: number) {
   const { oval, rect: r } = brush(ctx);
   const cream = '#ffe4c3',
     pink = '#fc9d8a',
     fur = '#48383c';
   ctx.save();
   ctx.translate(x, 0);
-  if (flip) ctx.scale(-1, 1);
   // The sleeping mother's striped back rises and falls behind her litter.
-  const breath = Math.round(Math.sin(t * 2 + (flip ? 1 : 0)));
+  const breath = Math.round(Math.sin(t * 2));
   const y = 81 + breath;
   oval(-9, y, 47, 26, INK);
   oval(-9, y, 46, 25, '#f7b398');
@@ -68,11 +67,11 @@ function family(ctx: Ctx, x: number, t: number, flip: boolean, joy: number) {
   oval(26, h + 6, 9, 6, '#a4564d');
   oval(26, h + 5, 8, 5, pink);
   for (const cx of [23, 29]) oval(cx, h + 5, 1, 2, '#833d40');
-  // Five distinct, black-and-white striped piglets in each bed of straw.
+  // Five distinct, black-and-white striped piglets in the straw.
   for (let i = 0; i < 5; i++) {
     const cx = (i - 2) * 24;
-    const hop = Math.max(0, Math.sin(t * 5 - i * 0.95)) * joy;
-    const cy = 111 + Math.round(Math.cos(i * 1.6) * 3 + Math.sin(t * 2 + i) - hop * 6);
+    const hop = Math.max(0, Math.sin(t * 2 - i * 0.95));
+    const cy = 111 + Math.round(Math.cos(i * 1.6) * 3 + Math.sin(t * 2 + i) - hop * 1.5);
     oval(cx, cy + 8, 12, 3, '#a5532b');
     oval(cx - 2, cy - 2, 11, 9, fur);
     oval(cx - 2, cy - 2, 10, 8, IVORY);
@@ -98,95 +97,125 @@ function family(ctx: Ctx, x: number, t: number, flip: boolean, joy: number) {
   ctx.restore();
 }
 
-export function drawDream(ctx: Ctx, t: number, open: number) {
+// One continuous view. The foreground moves past the viewer as the camera
+// follows the straw from the entrance to the sleeping family on the right.
+export function drawDream(ctx: Ctx, t: number, progress: number) {
   const { rect: r, oval, gleam } = brush(ctx);
   ctx.imageSmoothingEnabled = false;
-  r(0, 0, DREAM_WIDTH, DREAM_HEIGHT, '#8a543b');
-  for (let i = 0; i < 60; i++) {
-    const cx = (i * 67) % 288,
-      cy = (i * 29) % 130;
-    oval(cx, cy, 13 + (i % 9), 10 + (i % 6), ['#aa6740', '#c78348', '#d89b54', '#99513a'][i % 4]);
-    r(cx - 7, cy - 7, 11, 2, '#ffcc7055');
+  const zoom = 1 + progress * progress;
+  ctx.save();
+  ctx.translate(140, 82);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-Math.round(140 + 236 * progress), -Math.round(82 + 5 * progress));
+  r(0, 0, 560, 164, '#452632');
+  for (let i = 0; i < 68; i++) {
+    const x = (i * 103) % 540,
+      y = (i * 31) % 122;
+    oval(x, y, 14 + (i % 18), 9 + (i % 10), ['#532b30', '#60302a', '#512734', '#67382c'][i % 4]);
   }
-  r(0, 119, 280, 45, '#c17944');
-  for (const x of [70, 210]) {
-    for (const [a, b, c] of [
-      [68, 67, '#693835'],
-      [66, 66, '#e4a657'],
-      [63, 63, '#a56339'],
-      [61, 59, '#482b31'],
-      [58, 51, '#60312b'],
-    ] as const) {
-      oval(x, 87, a, b, c);
-    }
-    for (let k = 0; k < 8; k++) {
-      oval(x, 108 - k * 2, 60 - k * 3, 29, 'rgba(255,159,41,0.10)');
-    }
-    oval(x, 119, 69, 19, '#fdbe53');
-    oval(x, 113, 66, 17, '#ffdd7c');
-    for (let i = 0; i < 148; i++) {
-      const px = x - 63 + ((i * 47) % 122),
-        py = 106 + ((i * 17) % 27);
-      r(px, py, 3 + (i % 7), 1, ['#ec993c', '#fff3ae', '#f2b44a', '#ffd572'][i % 4]);
-    }
-    family(ctx, x, t, x === 210, open);
+  for (let k = 0; k < 12; k++) {
+    oval(370, 98, 154 - 8 * k, 82 - 4 * k, 'rgba(255,155,42,0.075)');
   }
-  // A leafy curtain parts to expose the second grotto.
-  if (open < 1) {
+  for (let i = 0; i < 32; i++) {
+    const x = (i * 47) % 480;
+    oval(x, 115, 13 + (i % 13), 12 + (i % 19), i % 2 ? '#874333' : '#75392f');
+    r(x - 4, 106 - (i % 19), 9, 2, '#d38047');
+  }
+  r(0, 112, 520, 54, '#a35939');
+  for (let i = 0; i < 94; i++) {
+    const x = (i * 37) % 498,
+      y = 116 + ((i * 13) % 48);
+    oval(x, y, 2 + (i % 9), 1 + (i % 3), i % 2 ? '#bc7144' : '#d38b4b');
+  }
+  // A winding trail catches light from the entrance.
+  for (let i = 0; i < 98; i++) {
+    const x = 90 + i * 3,
+      y = 117 + Math.pow((98 - i) / 98, 3) * 36 + Math.sin(i * 0.1) * 3;
+    oval(x, y, 14, 7, '#df984a');
+  }
+  for (let i = 0; i < 98; i++) {
+    const x = 90 + i * 3,
+      y = 117 + Math.pow((98 - i) / 98, 3) * 36 + Math.sin(i * 0.1) * 3;
+    r(x - 4, y - 3 + ((i * 13) % 7), 7 + (i % 7), 1, i % 3 ? SUN : IVORY);
+    r(x + 6, y + 4 + (i % 6), 3 + (i % 8), 1, '#ffc066');
+  }
+  oval(376, 119, 80, 17, '#eb9341');
+  oval(376, 113, 77, 15, '#fbd676');
+  for (let i = 0; i < 165; i++) {
+    const x = 304 + ((i * 47) % 141),
+      y = 103 + ((i * 17) % 31);
+    r(x, y, 3 + (i % 7), 1, ['#e99f42', '#fff3ae', '#efb249', '#ffdb75'][i % 4]);
+  }
+  family(ctx, 376, t);
+  for (let i = 0; i < 45; i++) {
+    const x = 87 + ((i * 53) % 364),
+      y = 33 + ((i * 19) % 69);
+    if (x > 310 && y > 56) continue;
+    if (Math.sin(t * 2 + i) > 0)
+      gleam(x, y + Math.sin(t + i) * 3, i % 2 ? IVORY : SUN, i % 3 === 0 ? 2 : 1);
+  }
+  if (progress > 0.9) heart(ctx, 388, 51 + Math.sin(t * 3));
+  ctx.restore();
+
+  // The rim of the one entrance expands beyond the edges as we look inside.
+  if (progress < 0.94) {
     ctx.save();
-    ctx.translate(Math.round(open * 148), 0);
-    for (let i = 0; i < 10; i++) {
-      const x = 150 + i * 15;
-      oval(x, 78, 15, 66, i % 2 ? '#3f6a32' : '#517e35');
-      for (let j = 0; j < 9; j++) {
-        const y = 16 + j * 13 + Math.sin(i * 17 + j * 2.7) * 5;
-        const branch = x + Math.sin(i * 39 + j * 1.9) * 6;
-        leaf(ctx, branch, y, 10 + ((i * j) % 8), (i + j) % 3 === 0);
-        leaf(ctx, branch, y + 4, -9 - ((i + 2 * j) % 7), (i + j) % 4 === 0);
+    ctx.translate(140, 83);
+    const near = 1 + progress * 2.65;
+    ctx.scale(near, near);
+    ctx.translate(-140 - 34 * progress, -83);
+    for (let i = 0; i <= 42; i++) {
+      const angle = (i * Math.PI) / 42;
+      const x = 140 + 98 * Math.cos(angle),
+        y = 111 - 89 * Math.sin(angle);
+      oval(x, y, 32, 25, '#73402b');
+      oval(x, y - 2, 29, 22, i % 2 ? '#a86037' : '#bf7a43');
+      oval(x, y - 6, 20, 12, i % 2 ? '#d3944c' : '#dba963');
+      r(x - 6, y - 14, 10, 2, '#ffce83');
+    }
+    for (const side of [0, 1]) {
+      const x = side ? 266 : 14;
+      for (let i = 0; i < 10; i++) {
+        oval(x, 20 + i * 12, 46 - i, 21, i % 2 ? '#456c32' : '#30532c');
+        for (let j = 0; j < 5; j++) {
+          const dx = x + (side ? -1 : 1) * (j * 9 - 7);
+          leaf(
+            ctx,
+            dx,
+            i * 14 + Math.sin(i * j) * 5,
+            (side ? -1 : 1) * (11 + ((i + j) % 9)),
+            (i + j) % 3 === 0
+          );
+        }
       }
     }
+    for (let i = 0; i < 25; i++) {
+      const x = i * 12,
+        y = Math.round(8 * Math.cos(i * 0.95) + 10);
+      oval(x, 0, 20, y + 6, '#33582d');
+      leaf(ctx, x, 0, -16, true);
+      leaf(ctx, x, y, 16, i % 3 !== 1);
+      leaf(ctx, x, y + 7, -10, false);
+      if (i % 4 === 0) {
+        r(x, y + 4, 1, 22, '#6d922d');
+        leaf(ctx, x, y + 16, 8, true);
+        leaf(ctx, x, y + 24, -8, true);
+      }
+    }
+    for (const dir of [-1, 1])
+      for (let i = 0; i < 12; i++) {
+        const x = (dir === 1 ? 0 : 280) + dir * i * 9,
+          y = 133 + i * 2;
+        oval(x, y + 9, 14, 10, '#386839');
+        leaf(ctx, x, y, dir * 14, i % 2 === 1);
+        leaf(ctx, x, y + 5, -dir * 12, true);
+      }
     ctx.restore();
   }
-  for (let i = 0; i < 25; i++) {
-    const x = i * 12,
-      y = Math.round(9 * Math.cos(i * 0.95) + 10);
-    oval(x, 0, 20, y + 6, '#33582d');
-    leaf(ctx, x, 0, -16, true);
-    leaf(ctx, x, y, 16, i % 3 !== 1);
-    leaf(ctx, x, y + 7, -10, false);
-    if (i % 4 === 0) {
-      r(x, y + 4, 1, 22, '#6d922d');
-      leaf(ctx, x, y + 16, 8, true);
-      leaf(ctx, x, y + 24, -8, true);
-    }
-  }
-  for (let i = 0; i < 83; i++) {
-    const x = (i * 37) % 280,
-      y = 138 + ((i * 13) % 26);
-    oval(x, y, 2 + (i % 7), 1 + (i % 3), i % 2 ? '#ecad5a' : '#f3c072');
-  }
-  for (const dir of [-1, 1])
-    for (let i = 0; i < 12; i++) {
-      const x = (dir === 1 ? 0 : 280) + dir * i * 9,
-        y = 133 + i * 2;
-      oval(x, y + 9, 14, 10, '#386839');
-      leaf(ctx, x, y, dir * 14, i % 2 === 1);
-      leaf(ctx, x, y + 5, -dir * 12, true);
-    }
-  for (let i = 0; i < 22; i++) {
-    const x = (i * 53 + 14) % 280,
-      y = 31 + ((i * 19) % 31);
-    if (Math.sin(t * 2 + i) > 0) gleam(x, y + Math.sin(t + i) * 3, IVORY, i % 3 === 0 ? 2 : 1);
-  }
-  if (open < 0.5) {
-    const y = 79 + Math.sin(t * 3) * 3;
-    gleam(210, y, SUN, 9);
-    gleam(210, y, IVORY, 6);
-    gleam(225, y - 12, SUN, 3);
-    gleam(195, y + 8, IVORY, 2);
-  }
-  if (open > 0.85) {
-    for (const x of [70, 210]) heart(ctx, x, 43 + Math.sin(t * 3) * 2);
-    gleam(140, 69, IVORY, 4);
+  if (progress < 0.12) {
+    const y = 80 + Math.sin(t * 3) * 3;
+    gleam(174, y, SUN, 7);
+    gleam(174, y, IVORY, 4);
+    gleam(188, y - 13, SUN, 2);
   }
 }

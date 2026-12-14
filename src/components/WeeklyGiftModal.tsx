@@ -1,18 +1,16 @@
+import { dreamCave } from '../data/collection';
 import { ROOMS } from '../data/playroom';
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import type { WeekData } from '../types';
 import { scannerSound } from '../utils/sound';
 import { getWeeklyPhoto } from '../data/weeklyPhotos';
-import {
-  PREVIEW_SIZE,
-  drawWeeklyItemPreview,
-  getWeeklyItemMeaning,
-} from '../pixel/weeklyItemPreview';
+import { PREVIEW_SIZE, drawWeeklyItemPreview, getWeeklyItemMeaning } from '../pixel/weeklyItemPreview';
 
 interface WeeklyGiftModalProps {
   weekData: WeekData | null;
   onClose: () => void;
+  previewDream?: boolean;
   onDream?: () => void;
 }
 
@@ -39,12 +37,7 @@ const WeeklyItemCanvas: React.FC<{ week: number }> = ({ week }) => {
 
   return (
     <div className="gift-pixel-showcase" aria-hidden="true">
-      <canvas
-        ref={canvasRef}
-        width={PREVIEW_SIZE}
-        height={PREVIEW_SIZE}
-        className="gift-pixel-canvas"
-      />
+      <canvas ref={canvasRef} width={PREVIEW_SIZE} height={PREVIEW_SIZE} className="gift-pixel-canvas" />
     </div>
   );
 };
@@ -52,6 +45,7 @@ const WeeklyItemCanvas: React.FC<{ week: number }> = ({ week }) => {
 export const WeeklyGiftModal: React.FC<WeeklyGiftModalProps> = ({
   weekData,
   onDream,
+  previewDream,
   onClose,
 }) => {
   const [phase, setPhase] = useState<UnboxPhase>('sealed');
@@ -106,9 +100,7 @@ export const WeeklyGiftModal: React.FC<WeeklyGiftModalProps> = ({
         <div className="modal-header">
           <div>
             <h3>🎁 {weekData.week}주차 서프라이즈 선물</h3>
-            <p className="modal-sub">
-              {weekData.week}주차가 열리며 복쮸 방에 새 선물이 도착했어요!
-            </p>
+            <p className="modal-sub">{weekData.week}주차가 열리며 복쮸 방에 새 선물이 도착했어요!</p>
           </div>
           <button type="button" className="icon-close-btn" onClick={onClose} aria-label="닫기">
             <X size={18} />
@@ -123,9 +115,7 @@ export const WeeklyGiftModal: React.FC<WeeklyGiftModalProps> = ({
               onClick={handleUnbox}
               disabled={phase === 'rolling'}
             >
-              {phase === 'rolling' && (
-                <div className="gift-drum-glow" aria-hidden="true" />
-              )}
+              {phase === 'rolling' && <div className="gift-drum-glow" aria-hidden="true" />}
 
               <div
                 className={`gift-box-pixel ${phase === 'rolling' ? 'is-rolling' : ''}`}
@@ -141,9 +131,7 @@ export const WeeklyGiftModal: React.FC<WeeklyGiftModalProps> = ({
               {phase === 'rolling' ? (
                 <>
                   <strong className="gift-drum-text">{drumText}</strong>
-                  <span className="gift-tap-sub">
-                    복쮸 방에 어떤 도트 선물이 생길까요?! ✨
-                  </span>
+                  <span className="gift-tap-sub">복쮸 방에 어떤 도트 선물이 생길까요?! ✨</span>
                 </>
               ) : (
                 <>
@@ -170,8 +158,14 @@ export const WeeklyGiftModal: React.FC<WeeklyGiftModalProps> = ({
               {onDream && (
                 <button type="button" className="dream-invite" onClick={onDream}>
                   <span>외할머니의 태몽 선물</span>
-                  <strong>두 배 복동굴 열어 보기 ›</strong>
-                  <small>꾸미기에서 언제든 다시 볼 수 있어요.</small>
+                  <strong>
+                    {dreamCave.name} {previewDream ? '미리보기' : '열어 보기'} ›
+                  </strong>
+                  <small>
+                    {previewDream
+                      ? '미리보기에서는 선물을 받지 않아요.'
+                      : '꾸미기에서 언제든 다시 볼 수 있어요.'}
+                  </small>
                 </button>
               )}
 

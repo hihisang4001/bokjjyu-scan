@@ -7,14 +7,16 @@ import { dreamCave } from '../data/collection';
 interface Props {
   placed: boolean;
   onClose: () => void;
-  onPlace: () => void;
+  onPlace?: () => void;
 }
 
 export default function DreamCaveModal({ placed, onClose, onPlace }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // The room opens on pointerup. Its synthetic click can land on the new sheet.
   const pressStartedHere = useRef(false);
-  const [revealed, setRevealed] = useState(false);
+  const [phase, setPhase] = useState<'entry' | 'pan' | 'family'>('entry');
+  const revealed = phase === 'family';
+  const moving = phase === 'pan';
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
@@ -27,15 +29,19 @@ export default function DreamCaveModal({ placed, onClose, onPlace }: Props) {
       if (now - last < 50) return;
       last = now;
       const time = (now - start) / 1000;
-      const progress = still ? 1 : Math.min(1, time / 0.95);
-      drawDream(ctx!, time, revealed ? progress * progress * (3 - 2 * progress) : 0);
+      const progress = still || !moving ? 1 : Math.min(1, time / 1.9);
+      if (moving && progress === 1) {
+        setPhase('family');
+        return;
+      }
+      drawDream(ctx!, time, revealed || moving ? progress * progress * (3 - 2 * progress) : 0);
     }
     paint(start);
     return () => cancelAnimationFrame(frame);
-  }, [revealed]);
+  }, [revealed, moving]);
   function turnPage() {
     scannerSound.play(revealed ? 'click' : 'milestone');
-    setRevealed(!revealed);
+    setPhase(revealed ? 'entry' : moving ? 'family' : 'pan');
   }
   return (
     <div
@@ -61,7 +67,7 @@ export default function DreamCaveModal({ placed, onClose, onPlace }: Props) {
       <section className="modal-sheet dream-sheet" onClick={(e) => e.stopPropagation()}>
         <header className="modal-header">
           <div>
-            <span>외할머니가 꿔 주신 복쮸의 태몽</span>
+            <span>외할머니가 꿔 주신 복쮸의 태몽{!onPlace && ' · 미리보기'}</span>
             <h3>{dreamCave.name}</h3>
           </div>
           <button autoFocus className="icon-close-btn" type="button" onClick={onClose} aria-label="닫기">
@@ -73,7 +79,7 @@ export default function DreamCaveModal({ placed, onClose, onPlace }: Props) {
             className="dream-picture"
             type="button"
             onClick={turnPage}
-            aria-label={revealed ? '태몽 처음부터 보기' : '빛나는 수풀 열기'}
+            aria-label={revealed ? '태몽 처음부터 보기' : '동굴 그림 눌러 보기'}
           >
             <canvas
               ref={canvas}
@@ -82,35 +88,37 @@ export default function DreamCaveModal({ placed, onClose, onPlace }: Props) {
               role="img"
               aria-label={
                 revealed
-                  ? '나란한 두 굴에 어미돼지 한 마리씩, 줄무늬 아기돼지 다섯 마리씩 누워 있어요.'
-                  : '굴 안에 어미돼지와 줄무늬 아기돼지 다섯 마리가 자고 있고 옆 수풀이 반짝여요.'
+                  ? '굴 안 볏짚 위에 어미돼지 한 마리와 줄무늬 아기돼지 다섯 마리가 누워 있어요.'
+                  : '수풀 사이로 굴 하나가 보이고, 금빛 볏짚이 굴 안쪽으로 이어져요.'
               }
             />
           </button>
           <div aria-live="polite">
             {revealed ? (
               <>
-                <strong>어머, 옆에도 굴이 하나 더!</strong>
-                <p>그 안에도 어미돼지 한 마리와 아기돼지 다섯 마리가 똑같이 누워 있었대요.</p>
-                <p className="dream-quote">“복쮸야, 네가 오려고 복이 두 배로 찾아왔나 봐.”</p>
+                <strong>하나, 둘, 셋, 넷… 다섯!</strong>
+                <p>
+                  어미돼지 한 마리 품에 검정과 하양 줄무늬 아기돼지 다섯 마리가 나란히 잠들어 있었대요.
+                </p>
+                <p className="dream-quote">“아이, 귀여워라. 다 데려가고 싶은데 다섯은 너무 많네…”</p>
               </>
             ) : (
               <>
                 <strong>수풀 사이로 작은 굴이 보였어요.</strong>
-                <p>어미돼지 품에 검정과 하양 줄무늬 아기돼지 다섯 마리가 포근히 잠들어 있었대요.</p>
-                <p className="dream-quote">“아이, 귀여워라. 다 데려가고 싶은데 다섯은 너무 많네…”</p>
+                <p>외할머니가 꿈속에서 발견한 굴이에요. 금빛 볏짚이 굴 안쪽까지 이어져 있었대요.</p>
+                <p className="dream-quote">볏짚을 따라 천천히 시선을 옮겨 보세요.</p>
               </>
             )}
           </div>
           <button type="button" className={revealed ? 'secondary-btn' : 'primary-btn'} onClick={turnPage}>
-            {revealed ? '처음부터 다시 보기' : '옆 수풀도 살짝 들춰 볼까요?'}
+            {revealed ? '처음부터 다시 보기' : moving ? '바로 보기' : '굴 안쪽 바라보기'}
           </button>
           <button
             type="button"
             className={revealed ? 'primary-btn' : 'secondary-btn'}
-            onClick={placed ? onClose : onPlace}
+            onClick={placed || !onPlace ? onClose : onPlace}
           >
-            {placed ? '복쮸 방으로' : '복동굴을 방에 놓기'}
+            {!onPlace ? '미리보기 닫기' : placed ? '복쮸 방으로' : '복동굴을 방에 놓기'}
           </button>
         </div>
       </section>

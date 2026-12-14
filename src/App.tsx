@@ -356,6 +356,8 @@ export const App: React.FC = () => {
     // sceneKey가 바뀔 때마다(신호를 새로 선택할 때마다) 중복 없는 새 대사 선택!
   }, [activeSymptom, weekData.trimester, sceneKey]);
 
+  const ownsDream = collection.owned.includes(dreamCave.id);
+  const showDreamPreview = dadPreview && viewingWeek === dreamRelease && !ownsDream;
   const isViewingToday = viewingWeek === status.unlockedMaxWeek;
   const displayBadge = isViewingToday
     ? `♥ ${status.weeks}주 ${status.days}일차`
@@ -877,6 +879,12 @@ export const App: React.FC = () => {
         {toastMsg && <div className="game-toast">{toastMsg}</div>}
 
         {/* 16비트 픽셀 하우스 스테이지 + RPG 대화창 */}
+        {showDreamPreview && (
+          <button type="button" className="dream-invite dream-preview" onClick={visitDream}>
+            <strong>🐷 외할머니의 태몽 미리보기 ›</strong>
+            <small>실제 {dreamRelease}주차에 선물로 받아요.</small>
+          </button>
+        )}
         {saveIssue && <p role="alert" className="locked-toast">이 기기에 저장하지 못했어요. 창을 닫기 전에 저장 공간을 확인해 주세요.</p>}
         <div ref={stageRef}>
         <PixelHouseStage
@@ -1105,8 +1113,9 @@ export const App: React.FC = () => {
       {giftModalWeek !== null && !otherModalOpen && <Suspense fallback={null}>
         <WeeklyGiftModal
           weekData={getWeekData(giftModalWeek)}
-          onDream={collection.owned.includes(dreamCave.id) &&
-            (giftModalWeek === dreamRelease || giftModalWeek === dreamArrival) ? visitDream : undefined}
+          previewDream={showDreamPreview}
+          onDream={((ownsDream || showDreamPreview) && giftModalWeek === dreamRelease) ||
+            (ownsDream && giftModalWeek === dreamArrival) ? visitDream : undefined}
           onClose={() => { setGiftModalWeek(null); setUnlockBannerWeek(null); }}
         />
       </Suspense>}
@@ -1114,7 +1123,7 @@ export const App: React.FC = () => {
       {dreamOpen && <Suspense fallback={<div className="modal-backdrop" role="status">숲길을 걷고 있어요…</div>}>
         <DreamCaveModal
           placed={collection.equipped.decor === dreamCave.id}
-          onPlace={() => {
+          onPlace={!ownsDream ? undefined : () => {
             if (collection.equipped.decor !== dreamCave.id) {
               saveCollection(equip(collection, viewingWeek, dreamCave, status.unlockedMaxWeek));
             }

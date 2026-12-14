@@ -52,23 +52,25 @@ export function drawDecor(ctx: Ctx, id: string, x: number, y: number, t: number)
   ctx.translate(Math.round(x), Math.round(y));
   switch (id) {
     case dreamCave.id: {
-      // Tiny moss-covered grotto on the shelf, with two sleeping pink snouts.
-      oval(14, 15, 14, 9, INK);
-      oval(14, 13, 13, 9, '#ae7343');
-      oval(14, 8, 11, 6, '#629342');
-      for (const cx of [7, 21]) {
-        oval(cx, 15, 6, 7, '#573436');
-        oval(cx, 18, 5, 2, '#f2ab40');
-        oval(cx, 15, 4, 3, '#ffe6cb');
-        r(cx - 4, 11, 3, 3, '#f39a82');
-        r(cx + 2, 11, 2, 3, '#473b3e');
-        r(cx - 2, 14, 1, 1, INK);
-        r(cx + 2, 14, 1, 1, INK);
-        r(cx - 1, 16, 3, 2, '#ee8074');
-        oval(cx - 1, 6, 4, 2, '#afd253');
+      // The same single arch, mother and five piglets as the story.
+      oval(14, 14, 14, 10, INK);
+      oval(14, 13, 13, 10, '#ae7343');
+      oval(14, 14, 11, 8, '#573436');
+      for (const x of [5, 10, 15, 21]) oval(x, 5, 4, 2, x % 2 ? '#629342' : '#afd253');
+      oval(14, 13, 7, 5, '#ffe6cb');
+      r(8, 9, 3, 3, '#f39a82');
+      r(17, 9, 3, 3, '#473b3e');
+      r(11, 12, 1, 1, INK);
+      r(16, 12, 1, 1, INK);
+      r(12, 14, 4, 2, '#ee8074');
+      for (let i = 0; i < 5; i++) {
+        const x = 4 + i * 5;
+        oval(x, 19, 2, 2, '#ffe6cb');
+        r(x - 1, 17, 2, 1, '#473b3e');
+        r(x - 1, 19, 2, 1, '#ee8074');
+        r(x - 2, 21, 5, 1, SUN);
       }
-      for (let i = 0; i < 5; i++) oval(4 + i * 5, 21, 2, 1, '#ffc455');
-      gleam(14, 4 + Math.sin(t * 3), IVORY, 2);
+      gleam(14, 3 + Math.sin(t * 3), IVORY, 2);
       gleam(25, 6, SUN, 1);
       break;
     }

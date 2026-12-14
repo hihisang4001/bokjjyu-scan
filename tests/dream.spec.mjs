@@ -52,18 +52,23 @@ test('week 7 adds a second gift and the room miniature opens the story again', a
   await page.locator('.gift-box-stage').tap();
   await page.clock.runFor(1250);
   await expect(page.locator('.gift-unboxed')).toContainText('벽돌 공방');
-  await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.locator('.dream-invite').tap();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.locator('.gift-unboxed .dream-invite').tap();
   await ready(page, '.dream-picture');
-  await expect(page.locator('.dream-story')).toContainText('다섯 마리');
+  await expect(page.locator('.dream-story')).toContainText('수풀 사이로 작은 굴');
   await capture(page, info, 'grove');
-  const right = () => page.locator('.dream-picture canvas').evaluate(canvas => canvas.getContext('2d').getImageData(190,88,1,1).data[1]);
+  const right = () =>
+    page
+      .locator('.dream-picture canvas')
+      .evaluate((canvas) => canvas.getContext('2d').getImageData(190, 88, 1, 1).data[1]);
   const green = await right();
-  await button(page, '빛나는 수풀 열기').tap();
-  await page.clock.runFor(1300);
+  await button(page, '굴 안쪽 바라보기').tap();
+  await page.clock.runFor(950);
+  await capture(page, info, 'panning');
+  await page.clock.runFor(1100);
   expect(await right()).not.toBe(green);
   await capture(page, info, 'dream');
-  await expect(page.locator('.dream-story')).toContainText('복이 두 배');
+  await expect(page.locator('.dream-story')).toContainText('줄무늬 아기돼지 다섯 마리');
   await button(page, '복쮸 방으로').tap();
   await page.clock.runFor(250);
   expect(await stored(page)).toMatchObject({
@@ -74,7 +79,7 @@ test('week 7 adds a second gift and the room miniature opens the story again', a
   const b = await page.locator('.pixel-canvas').boundingBox();
   await page.touchscreen.tap(b.x + (16 * b.width) / 160, b.y + (118 * b.height) / 144);
   await ready(page, '.dream-picture');
-  await expect(button(page, '빛나는 수풀 열기')).toBeVisible();
+  await expect(button(page, '굴 안쪽 바라보기')).toBeVisible();
   await button(page, '닫기').tap();
   await page.reload();
   await page.clock.runFor(300);
@@ -84,7 +89,7 @@ test('week 7 adds a second gift and the room miniature opens the story again', a
   await ready(page, '.gift-box-stage');
   await page.locator('.gift-box-stage').tap();
   await page.clock.runFor(1250);
-  await expect(page.locator('.dream-invite')).toBeVisible();
+  await expect(page.locator('.gift-unboxed .dream-invite')).toBeVisible();
 });
 
 test('late visit keeps furniture and lets the family choose the cave on a small phone', async ({
@@ -110,7 +115,7 @@ test('late visit keeps furniture and lets the family choose the cave on a small 
   await page.locator('[data-item="dream-cave"]').tap();
   await button(page, '태몽 보기').tap();
   await ready(page, '.dream-picture');
-  await button(page, '옆 수풀도 살짝 들춰 볼까요?').tap();
+  await button(page, '굴 안쪽 바라보기').tap();
   await page.clock.runFor(1200);
   await capture(page, info, 'small-dream');
   const canvas = await page.locator('.dream-picture canvas').boundingBox();
@@ -125,4 +130,51 @@ test('late visit keeps furniture and lets the family choose the cave on a small 
     owned: ['bed', 'dream-cave'],
     equipped: { decor: 'dream-cave' },
   });
+});
+
+test('dad preview opens the cave from both week 7 entry points without granting or placing it', async ({
+  page,
+}, info) => {
+  const original = { coins: 33, owned: ['piano'], equipped: { decor: 'piano' } };
+  await home(page, { week: 6, days: 0, freeze: true, data: { [save]: original } });
+  const trigger = page.locator('.dream-preview');
+  await expect(trigger).toHaveCount(0);
+  for (let i = 0; i < 5; i++) await page.locator('.brand-block').tap();
+  await expect(page.locator('.mini-dad-badge')).toBeVisible();
+  const view = async (week) => {
+    await page.locator('.status-strip').tap();
+    await page
+      .locator('.week-tile')
+      .nth(week - 4)
+      .tap();
+  };
+  await view(7);
+  await expect(trigger).toBeInViewport();
+  await capture(page, info, 'dad-week');
+  await trigger.tap();
+  await ready(page, '.dream-picture');
+  await expect(page.locator('.dream-story')).toContainText('볏짚');
+  await expect(button(page, '복동굴을 방에 놓기')).toHaveCount(0);
+  await button(page, '굴 안쪽 바라보기').tap();
+  await expect(page.locator('.dream-story')).toContainText('어미돼지 한 마리');
+  await expect(page.locator('.dream-story')).toContainText('아기돼지 다섯 마리');
+  await button(page, '미리보기 닫기').tap();
+  await page.locator('.gift-reopen-btn').tap();
+  await ready(page, '.gift-box-stage');
+  await page.locator('.gift-box-stage').tap();
+  await page.clock.runFor(1250);
+  await expect(page.locator('.gift-unboxed .dream-invite')).toContainText('미리보기');
+  await page.locator('.gift-unboxed .dream-invite').tap();
+  await ready(page, '.dream-picture');
+  await button(page, '미리보기 닫기').tap();
+  await view(8);
+  await expect(trigger).toHaveCount(0);
+  await page.locator('.status-strip').tap();
+  await page.locator('.dad-preview-pill').tap();
+  await page.locator('.modal-header .icon-close-btn').tap();
+  await expect(page.locator('.mini-dad-badge')).toHaveCount(0);
+  expect(await stored(page)).toEqual(original);
+  expect(await stored(page, 'bokjjyu_last_seen_week_v1')).toBe(6);
+  await crossWeek(page);
+  expect(await stored(page)).toMatchObject({ ...original, owned: ['piano', 'dream-cave'] });
 });

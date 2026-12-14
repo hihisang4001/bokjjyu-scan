@@ -1238,3 +1238,9 @@ canvas:focus-visible {
     line-height: 1.35;
   }
 }
+
+.dream-preview {
+  margin: 0 0 12px;
+  padding: 8px;
+  gap: 2px;
+}

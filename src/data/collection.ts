@@ -21,10 +21,10 @@ export interface Collectible {
 
 export const dreamCave: Collectible = {
   id: 'dream-cave',
-  name: '두 배 복동굴',
+  name: '아기돼지 복동굴',
   shelf: 'decor',
   rank: '전설',
-  line: '외할머니 꿈속에서 복이 두 배로 찾아왔어요!',
+  line: '외할머니가 꿈에서 만난 아기돼지 다섯 마리예요!',
 };
 
 // Anchor the surprise to the day the family shared the dream, not the day
