@@ -1,4 +1,5 @@
 import { achievements, arrivals, available, ranks, trophies } from './shop';
+import { calculatePregnancyStatus } from '../utils/pregnancy';
 import { ROOMS, suit, type Outfit } from './playroom';
 import { memoryRecordKey } from '../components/games/types';
 import type { MiniGameBestScores, MiniGameId, MiniGameResult } from '../components/games/types';
@@ -16,6 +17,30 @@ export interface Collectible {
   colors?: [string, string];
   line?: string;
   fromWeek?: number;
+}
+
+export const dreamCave: Collectible = {
+  id: 'dream-cave',
+  name: '두 배 복동굴',
+  shelf: 'decor',
+  rank: '전설',
+  line: '외할머니 꿈속에서 복이 두 배로 찾아왔어요!',
+};
+
+// Anchor the surprise to the day the family shared the dream, not the day
+// the app is opened. A later visit must not keep moving the gift forward.
+export function dreamWeek(edd: string) {
+  const shared = calculatePregnancyStatus(edd, new Date(2026, 11, 14, 12));
+  return Math.min(40, shared.unlockedMaxWeek + 1);
+}
+
+export function receiveDreamCave(state: Collection, unlocked: number, giftWeek: number): Collection {
+  if (unlocked < giftWeek || state.owned.includes(dreamCave.id)) return state;
+  return {
+    ...state,
+    owned: [...state.owned, dreamCave.id],
+    equipped: { ...state.equipped, decor: state.equipped.decor ?? dreamCave.id },
+  };
 }
 
 export const DOLLS: Collectible[] = [
@@ -121,6 +146,7 @@ export const CATALOG: Collectible[] = [
   { id: 'skyline', name: '소원 별자리', shelf: 'paper', price: 200, colors: ['#67548c', '#ffeeab'] },
   { id: 'gold', name: '추억의 금빛 액자', shelf: 'frame', hint: '가족사진 짝맞추기 완성' },
   { id: 'coral', name: '산호빛 액자', shelf: 'frame', price: 45, colors: ['#ff9077', '#ffe6d8'] },
+  dreamCave,
   ...DOLLS,
   ...trophies,
   ...arrivals,

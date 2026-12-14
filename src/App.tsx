@@ -24,7 +24,7 @@ import {
   calculatePregnancyStatus,
 } from './utils/pregnancy';
 import { ROOMS } from './data/playroom';
-import { COLLECTION_KEY, findItem, readCollection, settleGame, type Collection } from './data/collection';
+import { COLLECTION_KEY, dreamCave, dreamWeek, receiveDreamCave, equip, findItem, readCollection, settleGame, type Collection } from './data/collection';
 import { getWeekData } from './data/weeks';
 import {
   SYMPTOMS_DATA,
@@ -44,6 +44,7 @@ import { getWeeklyPhoto } from './data/weeklyPhotos';
 import { requestBokjjyuAiReply, type ChatTurn } from './utils/aiChat';
 import type { ActiveInteraction, SnackId } from './types';
 
+const DreamCaveModal = lazy(() => import('./components/DreamCaveModal'));
 const WeeklyGiftModal = lazy(() => import('./components/WeeklyGiftModal').then(module => ({ default: module.WeeklyGiftModal })));
 const CollectionModal = lazy(() => import('./components/CollectionModal').then(module => ({ default: module.CollectionModal })));
 const MiniGameHubModal = lazy(() => import('./components/games/MiniGameHubModal').then(module => ({ default: module.MiniGameHubModal })));
@@ -188,6 +189,9 @@ export const App: React.FC = () => {
   const [talkOpen, setTalkOpen] = useState(false);
   const [giftModalWeek, setGiftModalWeek] = useState<number | null>(null);
   const [familyPhotoOpen, setFamilyPhotoOpen] = useState(false);
+  const [dreamOpen, setDreamOpen] = useState(false);
+  const [dreamArrival, setDreamArrival] = useState<number | null>(null);
+  const dreamRelease = dreamWeek(eddIso);
   const [closetOpen, setClosetOpen] = useState(false);
   const [pendingReaction, setPendingReaction] = useState<MiniGameResult | null>(null);
   const [saveIssue, setSaveIssue] = useState(false);
@@ -209,7 +213,7 @@ export const App: React.FC = () => {
     catch { return readCollection(null, gameBestScores); }
   });
   const inArcade = miniGameOpen || closetOpen;
-  const otherModalOpen = inArcade || talkOpen || weekDrawerOpen || familyPhotoOpen || settingsOpen || safetyOpen || allSymptomsOpen;
+  const otherModalOpen = dreamOpen || inArcade || talkOpen || weekDrawerOpen || familyPhotoOpen || settingsOpen || safetyOpen || allSymptomsOpen;
   const overlayOpen = otherModalOpen || giftModalWeek !== null;
   const stageRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -444,7 +448,18 @@ export const App: React.FC = () => {
     scannerSound.play('scan');
   };
 
+  const visitDream = () => {
+    clearInteraction();
+    setSnackTrayOpen(false);
+    setActiveSymptomId(null);
+    setGiftModalWeek(null);
+    setUnlockBannerWeek(null);
+    setDreamOpen(true);
+    scannerSound.play('warmth');
+  };
+
   const handlePlay = (id: string | number) => {
+    if (id === dreamCave.id) return visitDream();
     const item = typeof id === 'string' ? findItem(id) : undefined;
     const room = typeof id === 'number' ? ROOMS[id] : undefined;
     if (!item && !room) return;
@@ -663,6 +678,14 @@ export const App: React.FC = () => {
       setSaveIssue(false);
     } catch { setSaveIssue(true); }
   };
+
+  useEffect(() => {
+    const next = receiveDreamCave(collection, status.unlockedMaxWeek, dreamRelease);
+    if (next !== collection) {
+      setDreamArrival(status.unlockedMaxWeek);
+      saveCollection(next);
+    }
+  }, [collection, status.unlockedMaxWeek, dreamRelease]);
 
   const handleCompleteMiniGame = (res: MiniGameResult) => {
     scannerSound.play('milestone');
@@ -1082,7 +1105,22 @@ export const App: React.FC = () => {
       {giftModalWeek !== null && !otherModalOpen && <Suspense fallback={null}>
         <WeeklyGiftModal
           weekData={getWeekData(giftModalWeek)}
+          onDream={collection.owned.includes(dreamCave.id) &&
+            (giftModalWeek === dreamRelease || giftModalWeek === dreamArrival) ? visitDream : undefined}
           onClose={() => { setGiftModalWeek(null); setUnlockBannerWeek(null); }}
+        />
+      </Suspense>}
+
+      {dreamOpen && <Suspense fallback={<div className="modal-backdrop" role="status">숲길을 걷고 있어요…</div>}>
+        <DreamCaveModal
+          placed={collection.equipped.decor === dreamCave.id}
+          onPlace={() => {
+            if (collection.equipped.decor !== dreamCave.id) {
+              saveCollection(equip(collection, viewingWeek, dreamCave, status.unlockedMaxWeek));
+            }
+            setDreamOpen(false);
+          }}
+          onClose={() => setDreamOpen(false)}
         />
       </Suspense>}
 

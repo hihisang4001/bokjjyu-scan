@@ -13,6 +13,7 @@ import {
 interface WeeklyGiftModalProps {
   weekData: WeekData | null;
   onClose: () => void;
+  onDream?: () => void;
 }
 
 type UnboxPhase = 'sealed' | 'rolling' | 'opened';
@@ -50,6 +51,7 @@ const WeeklyItemCanvas: React.FC<{ week: number }> = ({ week }) => {
 
 export const WeeklyGiftModal: React.FC<WeeklyGiftModalProps> = ({
   weekData,
+  onDream,
   onClose,
 }) => {
   const [phase, setPhase] = useState<UnboxPhase>('sealed');
@@ -164,6 +166,14 @@ export const WeeklyGiftModal: React.FC<WeeklyGiftModalProps> = ({
                 <span>✨</span>
                 <span>🎉</span>
               </div>
+
+              {onDream && (
+                <button type="button" className="dream-invite" onClick={onDream}>
+                  <span>외할머니의 태몽 선물</span>
+                  <strong>두 배 복동굴 열어 보기 ›</strong>
+                  <small>꾸미기에서 언제든 다시 볼 수 있어요.</small>
+                </button>
+              )}
 
               {/* 실제 복쮸 방에 추가되는 도트 아이템 쇼케이스! */}
               <div className="gift-item-reveal gift-item-showcase-card">

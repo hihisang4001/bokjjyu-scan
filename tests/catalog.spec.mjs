@@ -9,11 +9,20 @@ test('all priced items have distinct art and a late purchase stays equipped', as
     await button(page, tab).tap();
     const tiles = page.locator('.shop-tile[data-item] .collect-icon');
     const paid = CATALOG.filter((item) => item.price).map((item) => item.id);
-    await expect.poll(() => tiles.evaluateAll((icons) =>
-      icons.every((icon) => icon.getContext('2d').getImageData(0, 0, 48, 48).data.some(Boolean))
-    )).toBeTruthy();
-    const images = await tiles.evaluateAll((icons, ids) =>
-      icons.filter((icon) => ids.includes(icon.parentElement.dataset.item)).map((icon) => icon.toDataURL()), paid);
+    await expect
+      .poll(() =>
+        tiles.evaluateAll((icons) =>
+          icons.every((icon) => icon.getContext('2d').getImageData(0, 0, 48, 48).data.some(Boolean))
+        )
+      )
+      .toBeTruthy();
+    const images = await tiles.evaluateAll(
+      (icons, ids) =>
+        icons
+          .filter((icon) => ids.includes(icon.parentElement.dataset.item))
+          .map((icon) => icon.toDataURL()),
+      paid
+    );
     pictures.push(...images);
     await capture(page, info, 'catalog-' + tab);
   }
@@ -25,5 +34,9 @@ test('all priced items have distinct art and a late purchase stays equipped', as
   await button(page, '내 방 보기').tap();
   await page.reload();
   await expect(page.locator('.room-play-row')).toContainText('새벽빛 천사');
-  expect(await stored(page)).toMatchObject({ coins: 200, owned: ['dawn'], wear: { 40: 'dawn' } });
+  expect(await stored(page)).toMatchObject({
+    coins: 200,
+    owned: ['dream-cave', 'dawn'],
+    wear: { 40: 'dawn' },
+  });
 });

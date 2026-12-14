@@ -1139,3 +1139,102 @@ canvas:focus-visible {
 .transfer-box [role='alert'] {
   color: #9d3040;
 }
+
+.dream-invite {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  color: #52331f;
+  border: 2px solid #997040;
+  border-radius: 14px;
+  padding: 12px 6px;
+  background:
+    radial-gradient(circle at top left, #bad976, transparent 31%),
+    radial-gradient(circle at bottom right, #cfe697, transparent 31%), #fff0bf;
+  box-shadow: 0 3px #866137;
+}
+.dream-invite span,
+.dream-sheet header span {
+  font-weight: 700;
+  color: #416432;
+  font-size: 12px;
+}
+.dream-invite strong {
+  font-size: 16px;
+}
+.dream-invite small {
+  font-size: 12px;
+}
+.dream-sheet .modal-header h3 {
+  margin-top: 4px;
+}
+.dream-story {
+  display: grid;
+  grid-auto-rows: max-content;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 14px;
+  text-align: center;
+  word-break: keep-all;
+}
+.dream-story p {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 6px 0 0;
+}
+.dream-story .dream-quote {
+  font-weight: 700;
+  color: #71432e;
+  background: #fff1c9;
+  border-radius: 10px;
+  padding: 9px;
+}
+.dream-picture {
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #60402b;
+  border-radius: 12px;
+  background: #513529;
+}
+.dream-picture canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  image-rendering: pixelated;
+}
+.dream-story button {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+@media (orientation: portrait) and (max-height: 660px) {
+  .modal-sheet.dream-sheet {
+    max-height: 94dvh;
+  }
+  .dream-story {
+    gap: 7px;
+    padding: 10px;
+  }
+  .dream-story p {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .dream-story strong {
+    font-size: 14px;
+  }
+}
+@media (orientation: landscape) and (max-height: 450px) {
+  .modal-sheet.dream-sheet {
+    max-width: 700px;
+    max-height: 94dvh;
+  }
+  .dream-story {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+  .dream-story p {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+}

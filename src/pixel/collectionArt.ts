@@ -1,6 +1,6 @@
 import type { Collectible, Collection } from '../data/collection';
 import type { Playroom } from '../data/playroom';
-import { findItem } from '../data/collection';
+import { dreamCave, findItem } from '../data/collection';
 import { brush, INK, IVORY, SUN, type Ctx } from './brush';
 import { drawHiResBaby } from './babyHiRes';
 import { drawSprite, PROP_CAKE, PROP_STAR } from './sprites';
@@ -51,6 +51,27 @@ export function drawDecor(ctx: Ctx, id: string, x: number, y: number, t: number)
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   switch (id) {
+    case dreamCave.id: {
+      // Tiny moss-covered grotto on the shelf, with two sleeping pink snouts.
+      oval(14, 15, 14, 9, INK);
+      oval(14, 13, 13, 9, '#ae7343');
+      oval(14, 8, 11, 6, '#629342');
+      for (const cx of [7, 21]) {
+        oval(cx, 15, 6, 7, '#573436');
+        oval(cx, 18, 5, 2, '#f2ab40');
+        oval(cx, 15, 4, 3, '#ffe6cb');
+        r(cx - 4, 11, 3, 3, '#f39a82');
+        r(cx + 2, 11, 2, 3, '#473b3e');
+        r(cx - 2, 14, 1, 1, INK);
+        r(cx + 2, 14, 1, 1, INK);
+        r(cx - 1, 16, 3, 2, '#ee8074');
+        oval(cx - 1, 6, 4, 2, '#afd253');
+      }
+      for (let i = 0; i < 5; i++) oval(4 + i * 5, 21, 2, 1, '#ffc455');
+      gleam(14, 4 + Math.sin(t * 3), IVORY, 2);
+      gleam(25, 6, SUN, 1);
+      break;
+    }
     case 'bloom':
       for (const [cx, cy, c] of [
         [7, 10, '#ffae5f'],

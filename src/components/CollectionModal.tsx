@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Coins, X } from 'lucide-react';
 import {
   CATALOG,
+  dreamCave,
   equip,
   FISH,
   findItem,
@@ -97,11 +98,21 @@ export function CollectionModal({
   const weekly = showPast && tab === 'outfit' && past.length > 0;
   const items = weekly
     ? past
-    : CATALOG.filter((i) => i.shelf === tab).sort((a, b) => {
-        const weight = (i: Collectible) =>
-          collection.owned.includes(i.id) ? 0 : !available(i, unlockedWeek) ? 3 : i.price ? 1 : 2;
-        return weight(a) - weight(b);
-      });
+    : CATALOG.filter((i) => i.shelf === tab && (i !== dreamCave || collection.owned.includes(i.id))).sort(
+        (a, b) => {
+          const weight = (i: Collectible) =>
+            i === dreamCave
+              ? -1
+              : collection.owned.includes(i.id)
+                ? 0
+                : !available(i, unlockedWeek)
+                  ? 3
+                  : i.price
+                    ? 1
+                    : 2;
+          return weight(a) - weight(b);
+        }
+      );
   const owned = (i: Collectible) => !!i.fromWeek || collection.owned.includes(i.id);
   const active = (i: Collectible) =>
     (i.shelf === 'outfit' ? collection.wear[week.week] : collection.equipped[i.shelf]) === i.id;
@@ -180,6 +191,7 @@ export function CollectionModal({
               </strong>
               <small>
                 {feedback ||
+                  (selected === dreamCave && '외할머니가 꿔 주신 복쮸의 태몽이에요.') ||
                   (buying
                     ? locked
                       ? selected.release + '주에 열려요 · ' + selected.price + '코인'
@@ -212,9 +224,9 @@ export function CollectionModal({
                       : label(selected.shelf)}
                 </button>
               )}
-              {isWorn && selected.line && (
+              {(isWorn || selected === dreamCave) && selected.line && (
                 <button type="button" className="try-play" onClick={() => onPlay(selected.id)}>
-                  같이 놀기
+                  {selected === dreamCave ? '태몽 보기' : '같이 놀기'}
                 </button>
               )}
             </div>
@@ -332,7 +344,9 @@ export function CollectionModal({
                         : item.fromWeek
                           ? item.fromWeek + '주'
                           : owned(item)
-                            ? '보유 중'
+                            ? item === dreamCave
+                              ? '태몽 선물'
+                              : '보유 중'
                             : !available(item, unlockedWeek)
                               ? item.release + '주 공개'
                               : item.price
