@@ -300,3 +300,50 @@ test('wear the pig hood, hug the plush and play with the piglet in the same room
     await page.clock.runFor(4300);
   }
 });
+
+test('dad can try the four dream items separately or together in the closet without claiming them', async ({
+  page,
+}, info) => {
+  const original = {
+    coins: 245,
+    owned: ['piano', 'panda'],
+    equipped: { decor: 'piano', doll: 'panda' },
+    wear: { 7: 'week-5' },
+  };
+  await page.setViewportSize({ width: 320, height: 568 });
+  await home(page, { week: 6, days: 0, freeze: true, data: { [save]: original } });
+  for (let i = 0; i < 5; i++) await page.locator('.brand-block').tap();
+  await page.locator('.status-strip').tap();
+  await page.locator('.week-tile').nth(3).tap();
+  await page.locator('.room-tools button').last().tap();
+  await ready(page, '.closet');
+  const pic = () => page.locator('.try-room').evaluate((c) => c.toDataURL());
+  let combined;
+  for (const [tab, id] of [
+    ['옷장', 'dream-hood'],
+    ['인형', 'dream-plush'],
+    ['인형', 'dream-piglet'],
+    ['가구', 'dream-cave'],
+  ]) {
+    await button(page, tab).tap();
+    const tile = page.locator('[data-item="' + id + '"]');
+    await expect(tile).toContainText('7주 태몽 선물');
+    await tile.tap();
+    await expect(page.locator('.try-box')).toContainText('실제 7주차에 무료로 받아요.');
+    const alone = await pic();
+    await button(page, '함께 보기').tap();
+    await expect(button(page, '하나만 보기')).toBeInViewport();
+    expect((await pic()) === alone).toBe(false);
+    if (combined) expect((await pic()) === combined).toBe(true);
+    combined = await pic();
+    await capture(page, info, id);
+    await button(page, '하나만 보기').tap();
+    expect((await pic()) === alone).toBe(true);
+  }
+  await button(page, '태몽 보기').tap();
+  await ready(page, '.dream-picture');
+  await button(page, '미리보기 닫기').tap();
+  expect(await stored(page)).toEqual(original);
+  await crossWeek(page);
+  expect(await stored(page)).toMatchObject({ ...original, owned: [...original.owned, ...gifts] });
+});

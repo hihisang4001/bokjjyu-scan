@@ -39,19 +39,26 @@ function Preview({
   week,
   collection,
   item,
+  together,
 }: {
   week: WeekData;
   collection: Collection;
   item: Collectible;
+  together: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current?.getContext('2d');
     if (!ctx) return;
-    const trial = { ...collection, equipped: { ...collection.equipped, [item.shelf]: item.id } };
+    // Only draw the trial. Never add preview items to the player's collection.
+    const trial = { ...collection, equipped: { ...collection.equipped } };
+    let outfit = findItem(collection.wear[week.week])?.outfit ?? ROOMS[week.week].outfit;
+    for (const piece of together ? dreamGifts : [item]) {
+      if (piece.outfit) outfit = piece.outfit;
+      else trial.equipped[piece.shelf] = piece.id;
+    }
     drawPixelRoom(ctx, week.week, week.stage, 1, false, false, trial.equipped.paper);
     drawDisplay(ctx, trial, ROOMS[week.week], 0);
-    const outfit = item.outfit ?? findItem(collection.wear[week.week])?.outfit ?? ROOMS[week.week].outfit;
     drawHiResBaby(
       ctx,
       64,
@@ -64,7 +71,7 @@ function Preview({
       false,
       outfit
     );
-  }, [week, collection, item]);
+  }, [week, collection, item, together]);
   return item.shelf === 'frame' ? (
     <CollectibleIcon item={item} />
   ) : (
@@ -76,6 +83,7 @@ export function CollectionModal({
   collection,
   week,
   unlockedWeek,
+  dreamPreviewWeek,
   scores,
   onChange,
   onClose,
@@ -85,6 +93,7 @@ export function CollectionModal({
   collection: Collection;
   week: WeekData;
   unlockedWeek: number;
+  dreamPreviewWeek?: number;
   scores: MiniGameBestScores;
   onChange: (next: Collection) => void;
   onClose: () => void;
@@ -92,7 +101,12 @@ export function CollectionModal({
   onPlay: (id: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>('outfit');
-  const [showPast, setShowPast] = useState(() => !!findItem(collection.wear[week.week])?.fromWeek);
+  const [showPast, setShowPast] = useState(
+    () => !dreamPreviewWeek && !!findItem(collection.wear[week.week])?.fromWeek
+  );
+  const [together, setTogether] = useState(false);
+  const previewGift = (i: Collectible) =>
+    dreamPreviewWeek !== undefined && dreamGifts.includes(i) && !collection.owned.includes(i.id);
   const [choice, setChoice] = useState<string>();
   const [feedback, setFeedback] = useState('');
   const list = useRef<HTMLDivElement>(null);
@@ -101,7 +115,9 @@ export function CollectionModal({
   const items = weekly
     ? past
     : CATALOG.filter(
-        (i) => tabFor(i.shelf) === tab && (!dreamGifts.includes(i) || collection.owned.includes(i.id))
+        (i) =>
+          tabFor(i.shelf) === tab &&
+          (!dreamGifts.includes(i) || dreamPreviewWeek !== undefined || collection.owned.includes(i.id))
       ).sort((a, b) => {
         const weight = (i: Collectible) =>
           dreamGifts.includes(i)
@@ -119,9 +135,14 @@ export function CollectionModal({
   const active = (i: Collectible) =>
     (i.shelf === 'outfit' ? collection.wear[week.week] : collection.equipped[i.shelf]) === i.id;
   const selected =
-    items.find((i) => i.id === choice) ?? items.find(active) ?? items.find(owned) ?? items[0];
+    items.find((i) => i.id === choice) ??
+    items.find(previewGift) ??
+    items.find(active) ??
+    items.find(owned) ??
+    items[0];
   const isWorn = selected && active(selected);
-  const buying = selected && !owned(selected);
+  const previewOnly = !!selected && previewGift(selected);
+  const buying = selected && !previewOnly && !owned(selected);
   const locked = buying && !available(selected, unlockedWeek);
   const goal = achievements.find((a) => a.id === selected?.id);
   const featured = arrivals.find((i) => i.release === Math.max(5, unlockedWeek));
@@ -174,6 +195,7 @@ export function CollectionModal({
               type="button"
               aria-pressed={tab === t}
               onClick={() => {
+                setTogether(false);
                 setTab(t);
                 setChoice(undefined);
                 setFeedback('');
@@ -186,7 +208,12 @@ export function CollectionModal({
         </div>
         {selected ? (
           <div className="try-box" aria-live="polite">
-            <Preview week={week} collection={collection} item={selected} />
+            <Preview
+              week={week}
+              collection={collection}
+              item={selected}
+              together={previewOnly && together}
+            />
             <div>
               <strong>
                 <span className="rank-badge" data-rank={rankOf(selected)}>
@@ -195,25 +222,36 @@ export function CollectionModal({
                 {selected.name}
               </strong>
               <small>
-                {feedback ||
-                  (selected.shelf === 'pet' && '인형 옆에 따로 놀러 와요. 꿀이를 톡 눌러 보세요.') ||
-                  (selected === dreamCave && '외할머니가 꿔 주신 복쮸의 태몽이에요.') ||
-                  (buying
-                    ? locked
-                      ? selected.release + '주에 열려요 · ' + selected.price + '코인'
-                      : goal
-                        ? goal.title + ' ' + (scores[goal.key] ?? 0) + ' / ' + goal.goal + goal.unit
-                        : (selected.hint ??
-                          (canBuy
-                            ? '구매하면 바로 적용돼요.'
-                            : selected.price! - collection.coins + '코인이 더 필요해요.'))
-                    : selected.shelf === 'outfit'
-                      ? week.week + '주에만 입어요. 다음 주에는 새 옷이 열려요.'
-                      : selected.line
-                        ? '방에 놓고 톡 눌러 보세요.'
-                        : '방에 적용하면 계속 유지돼요.')}
+                {previewOnly
+                  ? `실제 ${dreamPreviewWeek}주차에 무료로 받아요.`
+                  : feedback ||
+                    (selected.shelf === 'pet' && '인형 옆에 따로 놀러 와요. 꿀이를 톡 눌러 보세요.') ||
+                    (selected === dreamCave && '외할머니가 꿔 주신 복쮸의 태몽이에요.') ||
+                    (buying
+                      ? locked
+                        ? selected.release + '주에 열려요 · ' + selected.price + '코인'
+                        : goal
+                          ? goal.title + ' ' + (scores[goal.key] ?? 0) + ' / ' + goal.goal + goal.unit
+                          : (selected.hint ??
+                            (canBuy
+                              ? '구매하면 바로 적용돼요.'
+                              : selected.price! - collection.coins + '코인이 더 필요해요.'))
+                      : selected.shelf === 'outfit'
+                        ? week.week + '주에만 입어요. 다음 주에는 새 옷이 열려요.'
+                        : selected.line
+                          ? '방에 놓고 톡 눌러 보세요.'
+                          : '방에 적용하면 계속 유지돼요.')}
               </small>
-              {locked ? (
+              {previewOnly ? (
+                <button
+                  className="arc-btn"
+                  type="button"
+                  aria-pressed={together}
+                  onClick={() => setTogether(!together)}
+                >
+                  {together ? '하나만 보기' : '함께 보기'}
+                </button>
+              ) : locked ? (
                 <button type="button" disabled className="arc-btn">
                   {selected.release}주에 구매 가능
                 </button>
@@ -328,10 +366,11 @@ export function CollectionModal({
                     key={item.id}
                     type="button"
                     data-item={item.id}
-                    data-future={!owned(item) && !available(item, unlockedWeek)}
+                    data-future={!previewGift(item) && !owned(item) && !available(item, unlockedWeek)}
                     aria-pressed={item.id === selected.id}
                     className="shop-tile"
                     onClick={() => {
+                      setTogether(false);
                       setChoice(item.id);
                       setFeedback('');
                       scannerSound.play('click');
@@ -345,21 +384,23 @@ export function CollectionModal({
                     <CollectibleIcon item={item} />
                     <span>{item.name}</span>
                     <small>
-                      {active(item)
-                        ? '✓ 사용 중'
-                        : item.fromWeek
-                          ? item.fromWeek + '주'
-                          : owned(item)
-                            ? dreamGifts.includes(item)
-                              ? '태몽 선물'
-                              : '보유 중'
-                            : !available(item, unlockedWeek)
-                              ? item.release + '주 공개'
-                              : item.price
-                                ? item.price + '코인'
-                                : item.rank === '전설'
-                                  ? '업적 선물'
-                                  : '게임 선물'}
+                      {previewGift(item)
+                        ? dreamPreviewWeek + '주 태몽 선물'
+                        : active(item)
+                          ? '✓ 사용 중'
+                          : item.fromWeek
+                            ? item.fromWeek + '주'
+                            : owned(item)
+                              ? dreamGifts.includes(item)
+                                ? '태몽 선물'
+                                : '보유 중'
+                              : !available(item, unlockedWeek)
+                                ? item.release + '주 공개'
+                                : item.price
+                                  ? item.price + '코인'
+                                  : item.rank === '전설'
+                                    ? '업적 선물'
+                                    : '게임 선물'}
                     </small>
                   </button>
                 ))}

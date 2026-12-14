@@ -1209,6 +1209,7 @@ export const App: React.FC = () => {
         />
       </Suspense>}
       {closetOpen && <Suspense fallback={<div className="modal-backdrop" role="status"><button className="primary-btn" onClick={() => setClosetOpen(false)}>옷장 준비 중 · 닫기</button></div>}><CollectionModal collection={collection} scores={gameBestScores} week={weekData} unlockedWeek={status.unlockedMaxWeek} onChange={saveCollection}
+        dreamPreviewWeek={dadPreview && !ownsDream && viewingWeek >= dreamRelease ? dreamRelease : undefined}
         onClose={() => setClosetOpen(false)} onGame={openGames}
         onPlay={id => {
           setPendingReaction(null);
