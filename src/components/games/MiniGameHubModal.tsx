@@ -4,7 +4,7 @@ import type { StageId } from '../../types';
 import { scannerSound } from '../../utils/sound';
 import type { Collection, Reward } from '../../data/collection';
 import type { Outfit } from '../../data/playroom';
-import { CollectibleIcon } from '../CollectibleIcon';
+import { ResultCard } from './ResultCard';
 import { SnackCatchGame } from './SnackCatchGame';
 import { BubblePopGame } from './BubblePopGame';
 import { MemoryMatchGame } from './MemoryMatchGame';
@@ -241,34 +241,12 @@ export function MiniGameHubModal({
             </>
           ) : end ? (
             <div className="arc-result">
-              <strong className="arc-ribbon">{end.reward.record ? '★ 새 기록!' : '한 판 완료'}</strong>
-              <h4>{end.result.summaryText}</h4>
-              <small>
-                최고 기록 {high(active)}
-                {games[active][2]}
-              </small>
-              {end.result.detail && <p>{end.result.detail}</p>}
-              <div className="arc-prizes">
-                <span>코인 +{end.reward.coins}</span>
-                <span>❤️ +{end.result.heartsEarned}</span>
-                <span>🍼 +{end.result.nutritionEarned}%</span>
-              </div>
-              {end.reward.recordCoins > 0 && (
-                <small>신기록 보너스 {end.reward.recordCoins}코인 포함</small>
-              )}
-              {end.reward.duplicateCoins > 0 && (
-                <small>중복 인형 보너스 {end.reward.duplicateCoins}코인 포함</small>
-              )}
-              {end.reward.unlocked.map((item) => (
-                <div key={item.id} className="arc-unlock">
-                  <CollectibleIcon item={item} />
-                  <span>새 선물 · {item.name}</span>
-                </div>
-              ))}
-              {end.reward.discoveries.length > 0 && (
-                <p>새 물고기 · {end.reward.discoveries.join(', ')}</p>
-              )}
-              <p>“{end.result.bokjjyuReaction}”</p>
+              <ResultCard
+                title={games[active][0]}
+                result={end.result}
+                reward={end.reward}
+                best={high(active)}
+              />
               <div className="arc-choices">
                 <button type="button" onClick={() => open(active)}>
                   한 번 더

@@ -29,6 +29,8 @@ export const test = base.extend({
     await page.route('**/*', async (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) return route.abort();
+      // WebKit routes locally generated PNGs too. Let it resolve these in memory.
+      if (url.protocol === 'blob:') return route.continue();
       const file = path.resolve(dist, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
       if (!file.startsWith(dist + path.sep) || !existsSync(file))
         return route.fulfill({ status: 404, body: 'missing' });

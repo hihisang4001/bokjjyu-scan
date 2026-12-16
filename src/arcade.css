@@ -574,17 +574,64 @@ canvas:focus-visible {
   font-weight: 700;
   border-radius: 9px;
 }
-.arc-unlock {
-  color: #2d623e;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-weight: 700;
-  padding: 2px 10px;
-  border-radius: 9px;
-  background: #ddf4dd;
+.arcade .arc-result {
+  padding: 10px;
+  gap: 11px;
+  max-width: 440px;
+  margin: auto;
+}
+.result-readable {
   width: 100%;
-  text-align: left;
+  display: grid;
+  gap: 8px;
+}
+.result-description {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.result-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  flex: none;
+  border-radius: 10px;
+  -webkit-touch-callout: default;
+}
+.record-actions,
+.record-fallback,
+.record-fallback textarea {
+  width: 100%;
+}
+.record-actions .arc-choices button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  background: #a2e7d4;
+}
+.record-actions .arc-choices .record-kakao {
+  background: #fee500;
+  color: #391c1c;
+}
+.record-actions .arc-choices button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.record-actions small {
+  display: block;
+  margin-top: 8px;
+  line-height: 1.5;
+}
+.record-fallback textarea {
+  display: block;
+  height: 7em;
+  margin-top: 6px;
+  font-size: 16px;
 }
 .collect-icon {
   width: 48px;

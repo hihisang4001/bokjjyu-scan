@@ -48,6 +48,9 @@ async function bank(page) {
 
 async function result(page, id, info, record = true) {
   await expect(page.locator('.arc-result')).toBeVisible();
+  await expect(button(page, '결과 캡처')).toBeEnabled();
+  await expect(button(page, '카톡 공유')).toBeEnabled();
+  await expect.poll(() => page.locator('.result-image').evaluate((img) => img.naturalWidth)).toBe(1080);
   if (record) {
     await expect(page.locator('.arc-ribbon')).toContainText('새 기록');
     expect((await stored(page, scores))[id]).toBeGreaterThan(0);
