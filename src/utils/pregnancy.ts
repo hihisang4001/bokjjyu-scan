@@ -1,7 +1,7 @@
 import type { PregnancyStatus, Trimester } from '../types';
 
-// 오늘(2026-12-08) 기준 5주 2일차 -> D-243 -> 기본 출산 예정일 2027-08-08
-export const DEFAULT_EDD_ISO = '2027-08-08';
+// 오늘(2026-12-19) 기준 7주 0일차 -> D-231 -> 기본 출산 예정일 2027-08-07
+export const DEFAULT_EDD_ISO = '2027-08-07';
 export const TOTAL_GESTATION_DAYS = 280; // 40주 0일
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;

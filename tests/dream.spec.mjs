@@ -8,8 +8,14 @@ const gifts = ['dream-cave', 'dream-hood', 'dream-plush', 'dream-piglet'];
 test('the four free gifts follow the family due date and survive transfer', () => {
   expect(dreamWeek(DEFAULT_EDD_ISO)).toBe(7);
   expect(dreamWeek('2027-08-01')).toBe(8);
-  expect(calculatePregnancyStatus(DEFAULT_EDD_ISO, new Date(2026, 11, 19)).weeks).toBe(6);
-  expect(calculatePregnancyStatus(DEFAULT_EDD_ISO, new Date(2026, 11, 20)).weeks).toBe(7);
+  expect(calculatePregnancyStatus(DEFAULT_EDD_ISO, new Date(2026, 11, 18))).toMatchObject({
+    weeks: 6,
+    days: 6,
+  });
+  expect(calculatePregnancyStatus(DEFAULT_EDD_ISO, new Date(2026, 11, 19))).toMatchObject({
+    weeks: 7,
+    days: 0,
+  });
   const previous = readCollection('{"coins":17,"owned":["piano"],"equipped":{"decor":"piano"}}');
   expect(receiveDreamCave(previous, 6, 7)).toBe(previous);
   const gift = receiveDreamCave(previous, 10, 7);
@@ -89,6 +95,8 @@ test('week 7 adds a second gift and the room miniature opens the story again', a
   await page.locator('.gift-box-stage').tap();
   await page.clock.runFor(1250);
   await expect(page.locator('.gift-unboxed')).toContainText('벽돌 공방');
+  await expect(page.locator('.gift-photo-thumb')).toHaveAttribute('src', './photos/w07_good_meeting.png');
+  await expect(page.locator('.gift-photo-reveal')).toContainText('기분 좋은 만남');
   await expect(page.locator('.dream-gifts canvas')).toHaveCount(3);
   await capture(page, info, 'gifts');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -137,6 +145,21 @@ test('week 7 adds a second gift and the room miniature opens the story again', a
   await page.locator('.gift-box-stage').tap();
   await page.clock.runFor(1250);
   await expect(page.locator('.gift-unboxed .dream-invite')).toBeVisible();
+  await button(page, '닫기').tap();
+  const frameImg = page.locator('.room-frame-img');
+  await expect(frameImg).toHaveAttribute('src', './photos/w07_good_meeting.png');
+  expect(await frameImg.evaluate((img) => ({ w: img.naturalWidth, h: img.naturalHeight }))).toEqual({
+    w: 96,
+    h: 72,
+  });
+  await page.locator('.room-couple-frame').tap();
+  await expect(page.locator('.photo-modal')).toContainText('7주차 액자 · 기분 좋은 만남');
+  await expect(page.locator('.photo-modal-pixel-img')).toHaveAttribute(
+    'src',
+    './photos/w07_good_meeting.png'
+  );
+  await capture(page, info, 'week7-photo-modal');
+  await button(page, '방으로 돌아가기').tap();
 });
 
 test('late visit keeps furniture and lets the family choose the cave on a small phone', async ({

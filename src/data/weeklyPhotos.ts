@@ -48,6 +48,19 @@ export const WEEKLY_PHOTO_ALBUM: WeeklyPhotoItem[] = [
     ],
   },
   {
+    id: 'w07_good_meeting',
+    src: './photos/w07_good_meeting.png',
+    title: '기분 좋은 만남',
+    subtitle: '두 손 가득 분홍 꽃처럼 설레는 복쮸와의 첫 인사',
+    plaque: 'SWEET MEETING · 두 손 가득 피어난 기분 좋은 만남',
+    speeches: [
+      '“기분좋은만남”이에요! 분홍색 꽃을 두 손에 꼭 쥔 아기 손처럼 저도 엄마 아빠 품에 예쁘게 안길게요!',
+      '7주차 방 벽에 새로 걸린 분홍 꽃 사진이에요! 볼 때마다 엄마 아빠랑 만날 날이 더 기다려져요!',
+      '고사리 같은 작은 손에 예쁜 꽃 한 송이! 저도 뱃속에서 손가락 발가락 예쁘게 만들고 있어요!',
+      '엄마 아빠와 함께하는 매일매일이 저한테는 세상에서 제일 기분 좋은 만남이에요!',
+    ],
+  },
+  {
     id: 'w06_rice_wish',
     src: './photos/w06_rice_wish.png',
     title: '“건강한 아기” 축원미 기도',
@@ -141,13 +154,13 @@ export const WEEKLY_PHOTO_ALBUM: WeeklyPhotoItem[] = [
 ];
 
 // 4~40주차(총 37주) 중 각 주차에 어울리는 가족사진 자동 매핑
-// - 4~13주: 10장의 소중한 추억 사진이 매주 하나씩 순서대로 등장!
-// - 14~40주: 10장의 사진이 매주 번갈아 걸리며, 20주(실내 수영장 오픈)에는 아쿠아리움, 40주(완공)에는 첫 아기집 사진 매칭!
+// - 4~14주: 11장의 소중한 추억 사진이 매주 하나씩 순서대로 등장!
+// - 15~40주: 11장의 사진이 매주 번갈아 걸리며, 20주(실내 수영장 오픈)에는 아쿠아리움, 40주(완공)에는 첫 아기집 사진 매칭!
 export function getWeeklyPhoto(week: number): WeeklyPhotoItem {
   const clamped = Math.max(4, Math.min(40, Math.round(week)));
 
   if (clamped === 20) {
-    return WEEKLY_PHOTO_ALBUM.find((item) => item.id === 'w10_aquarium') ?? WEEKLY_PHOTO_ALBUM[7]; // 4단계 뱃속 수영장 오픈 -> 아쿠아리움 물고기 사진!
+    return WEEKLY_PHOTO_ALBUM.find((item) => item.id === 'w10_aquarium') ?? WEEKLY_PHOTO_ALBUM[8]; // 4단계 뱃속 수영장 오픈 -> 아쿠아리움 물고기 사진!
   }
   if (clamped === 40) {
     return WEEKLY_PHOTO_ALBUM[1]; // 40주 완공 -> 첫 아기집 사진으로 감동의 수미상관!
